@@ -31,7 +31,7 @@ What mm6r shares with the original
   it with Notepad while the game is closed. MM6.exe does not read that
   section and mm6r does not change the others.
 - Music: the folder Music of the game (the GrayFace patch) or Sounds (the
-  GOG copy), its tracks as files 2 to 16 or 02 to 16, .mp3, .wav or .flac;
+  GOG copy), its tracks as files 2 to 16 or 02 to 16, .mp3, .wav, .flac or .ogg (Vorbis);
   mm6r does not play a CD. Without them the game has its sounds but no
   music. MusicVolume in [mm6r] sets how loud it is. Started from a command
   prompt, mm6r says on its first lines where it found the music ("music:")
