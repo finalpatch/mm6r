@@ -12,7 +12,7 @@
 #include "support/data_path.h"
 
 using mm6r::app::boxLeftOf;
-using mm6r::app::coverRect;
+using mm6r::app::fitRect;
 using mm6r::app::panelWidth;
 
 TEST_CASE("A house's panel is always the original's width, scaled with the frame's height") {
@@ -39,18 +39,18 @@ TEST_CASE("boxLeftOf puts a shop's box in the middle left of the panel, smaller 
     CHECK(narrow.position.y + narrow.size.y == doctest::Approx(1080.0f * 0.755f));
 }
 
-TEST_CASE("coverRect fills the frame keeping the proportions, cut at the sides") {
-    // A 460x344 interior on a 1920x1080 frame: the width rules.
-    const auto wide = coverRect({460, 344}, {1920, 1080});
-    CHECK(wide.size.x == doctest::Approx(1920.0f));
-    CHECK(wide.size.y == doctest::Approx(344.0f * 1920.0f / 460.0f));
-    CHECK(wide.position.x == doctest::Approx(0.0f));
-    CHECK(wide.position.y == doctest::Approx((1080.0f - wide.size.y) / 2.0f));
-    // On a tall frame the height rules and the sides are cut.
-    const auto tall = coverRect({460, 344}, {600, 800});
-    CHECK(tall.size.y == doctest::Approx(800.0f));
-    CHECK(tall.position.x < 0.0f);
-    CHECK(coverRect({0, 0}, {10, 10}).size.x == doctest::Approx(0.0f));
+TEST_CASE("fitRect centres the complete house video without cropping or stretching") {
+    const auto wide = fitRect({460, 344}, {3440, 1440});
+    CHECK(wide.size.y == doctest::Approx(1440.0f));
+    CHECK(wide.size.x == doctest::Approx(460.0f * 1440.0f / 344.0f));
+    CHECK(wide.position.x == doctest::Approx((3440.0f - wide.size.x) / 2.0f));
+    CHECK(wide.position.y == doctest::Approx(0.0f));
+
+    const auto tall = fitRect({460, 344}, {600, 800});
+    CHECK(tall.size.x == doctest::Approx(600.0f));
+    CHECK(tall.size.y == doctest::Approx(344.0f * 600.0f / 460.0f));
+    CHECK(tall.position.y == doctest::Approx((800.0f - tall.size.y) / 2.0f));
+    CHECK(fitRect({0, 0}, {10, 10}).size.x == doctest::Approx(0.0f));
 }
 
 TEST_CASE("A house's video sounds with it, round after round, and is silent once the screen goes" *

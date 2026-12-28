@@ -19,13 +19,12 @@
 
 namespace mm6r::app {
 
-// Where an image of `image` pixels goes to cover a frame of `frame` pixels,
-// keeping its proportions: centred, cut at the sides that stick out.
+// A positioned rectangle in screen pixels.
 struct Cover {
     Vec2 position{0.0f};
     Vec2 size{0.0f};
 };
-[[nodiscard]] Cover coverRect(IVec2 image, IVec2 frame);
+[[nodiscard]] Cover fitRect(IVec2 image, IVec2 frame);
 
 // Where a box of a house or chest (a shelf, a bag, a chest: `box` at a
 // frame `frameHeight` tall, scaled with the frame of `frame` pixels) goes:
@@ -110,9 +109,11 @@ public:
 
 private:
     HouseScreen() = default;
+    void uploadFrame();
 
     std::optional<assets::SmackerVideo> m_video;
     render::Texture m_frame;  // the video's current frame
+    render::Texture m_backdrop;
     double m_frameTime = 0.0; // since the frame was shown
     int m_rounds = 0;
     audio::Mixer* m_mixer = nullptr; // of the video's sound

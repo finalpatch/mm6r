@@ -108,11 +108,11 @@ float drawLines(render::Canvas& canvas, const assets::FontAtlas& font, const ren
 
 } // namespace
 
-Cover coverRect(IVec2 image, IVec2 frame) {
+Cover fitRect(IVec2 image, IVec2 frame) {
     if (image.x <= 0 || image.y <= 0 || frame.x <= 0 || frame.y <= 0) {
         return {};
     }
-    const float scale = std::max(static_cast<float>(frame.x) / static_cast<float>(image.x),
+    const float scale = std::min(static_cast<float>(frame.x) / static_cast<float>(image.x),
                                  static_cast<float>(frame.y) / static_cast<float>(image.y));
     const Vec2 size{static_cast<float>(image.x) * scale, static_cast<float>(image.y) * scale};
     return {.position = {(static_cast<float>(frame.x) - size.x) / 2.0f,
@@ -131,6 +131,13 @@ Cover boxLeftOf(Vec2 box, float frameHeight, Vec2 frame, float right, float bott
     return {.position = {(right - size.x) / 2.0f, std::max(0.0f, (frame.y * bottom) - size.y)}, .size = size};
 }
 
+void HouseScreen::uploadFrame() {
+    const auto& image = m_video->frame();
+    m_frame = render::Texture(image, render::Texture::Filter::Linear);
+    // Average large regions, then let linear filtering blend their colours across the margins.
+    m_backdrop = render::Texture(core::shrunk(image, 5, 4), render::Texture::Filter::Linear);
+}
+
 std::unique_ptr<HouseScreen> HouseScreen::open(const assets::AssetCatalog& catalog, std::string_view video,
                                                std::span<const std::string> portraits, audio::Mixer* mixer) {
     std::unique_ptr<HouseScreen> screen(new HouseScreen());
@@ -138,7 +145,7 @@ std::unique_ptr<HouseScreen> HouseScreen::open(const assets::AssetCatalog& catal
         if (const auto bytes = catalog.video(video)) {
             if (auto decoded = assets::SmackerVideo::open(bytes.value())) {
                 screen->m_video.emplace(std::move(decoded).value());
-                screen->m_frame = render::Texture(screen->m_video->frame(), render::Texture::Filter::Linear);
+                screen->uploadFrame();
                 // The music waits while the video shows (found in the exe:
                 // held at 0x4a640b, let go on at 0x4a5d7f).
                 if (mixer != nullptr) {
@@ -198,7 +205,7 @@ core::Result<void> HouseScreen::update(float seconds) {
         changed = true;
     }
     if (changed) {
-        m_frame = render::Texture(m_video->frame(), render::Texture::Filter::Linear);
+        uploadFrame();
     }
     return {};
 }
@@ -236,9 +243,14 @@ void HouseScreen::draw(render::Canvas& canvas, IVec2 viewport, const assets::Fon
         canvas.fill({0.0f, 0.0f}, frame, 0x000000FF);
     }
     if (m_frame.valid() && !content.overWorld) {
-        const auto cover = coverRect(m_frame.size(), viewport);
+        const auto fit = fitRect(m_frame.size(), viewport);
+        if (m_backdrop.valid() && (fit.size.x < frame.x || fit.size.y < frame.y)) {
+            const std::array<render::Canvas::Quad, 1> backdrop{
+                render::Canvas::Quad{.position = {0.0f, 0.0f}, .size = frame}};
+            canvas.draw(m_backdrop, backdrop);
+        }
         const std::array<render::Canvas::Quad, 1> quad{
-            render::Canvas::Quad{.position = cover.position, .size = cover.size}};
+            render::Canvas::Quad{.position = fit.position, .size = fit.size}};
         canvas.draw(m_frame, quad);
     }
     const float shadeRoom = margin * kShadeRoom;
