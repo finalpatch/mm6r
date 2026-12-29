@@ -24,6 +24,7 @@ constexpr std::string_view kInvertMouse = "InvertMouse";
 constexpr std::string_view kAlwaysRun = "AlwaysRun";
 constexpr std::string_view kJumpFlies = "JumpFlies";
 constexpr std::string_view kWalkSound = "WalkSound";
+constexpr std::string_view kBilinearFiltering = "BilinearFiltering";
 constexpr std::string_view kShowDamage = "ShowDamage";
 constexpr std::string_view kShowOutline = "ShowOutline";
 constexpr std::string_view kSkipIntro = "SkipIntro";
@@ -108,6 +109,7 @@ core::Result<Settings> readSettings(const IniFile& file, const IniFile& defaults
              {std::pair{kFullscreen, &out.display.fullscreen}, std::pair{kMaximized, &out.display.maximized},
               std::pair{kInvertMouse, &out.invertMouse}, std::pair{kAlwaysRun, &out.alwaysRun},
               std::pair{kJumpFlies, &out.jumpFlies}, std::pair{kWalkSound, &out.walkSound},
+              std::pair{kBilinearFiltering, &out.bilinearFiltering},
               std::pair{kShowDamage, &out.showDamage}, std::pair{kShowOutline, &out.showOutline},
               std::pair{kSkipIntro, &out.skipIntro}, std::pair{kUseSystemCursor, &out.useSystemCursor}}) {
             if (lower == lowered(name)) {
@@ -185,6 +187,7 @@ void putSettings(IniFile& file, const Settings& settings) {
     for (const auto& [key, on] :
          {std::pair{kInvertMouse, settings.invertMouse}, std::pair{kAlwaysRun, settings.alwaysRun},
           std::pair{kJumpFlies, settings.jumpFlies}, std::pair{kWalkSound, settings.walkSound},
+          std::pair{kBilinearFiltering, settings.bilinearFiltering},
           std::pair{kShowDamage, settings.showDamage}, std::pair{kShowOutline, settings.showOutline},
           std::pair{kSkipIntro, settings.skipIntro}, std::pair{kUseSystemCursor, settings.useSystemCursor}}) {
         file.set(kSettingsSection, key, on ? "1" : "0");
