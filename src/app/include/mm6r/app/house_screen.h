@@ -112,7 +112,7 @@ private:
     void uploadFrame();
 
     std::optional<assets::SmackerVideo> m_video;
-    render::Texture m_frame;  // the video's current frame
+    render::Texture m_frame; // the video's current frame
     render::Texture m_backdrop;
     double m_frameTime = 0.0; // since the frame was shown
     int m_rounds = 0;
