@@ -53,6 +53,22 @@ TEST_CASE("fitRect centres the complete house video without cropping or stretchi
     CHECK(fitRect({0, 0}, {10, 10}).size.x == doctest::Approx(0.0f));
 }
 
+TEST_CASE("fitRect left of the panel: centred in the room left of it, else from the left edge under it") {
+    // 1926 wide at 1440 rows; 3440 wide with the panel from 2900: room enough, centred left of it.
+    const auto room = fitRect({460, 344}, {3440, 1440}, 2900.0f);
+    CHECK(room.size.y == doctest::Approx(1440.0f));
+    CHECK(room.position.x == doctest::Approx((2900.0f - room.size.x) / 2.0f));
+    // The panel from 1500: the video wider than the room left of it, from the left edge, under the panel.
+    const auto under = fitRect({460, 344}, {2560, 1440}, 1500.0f);
+    CHECK(under.size.y == doctest::Approx(1440.0f));
+    CHECK(under.position.x == doctest::Approx(0.0f));
+    // A frame narrower than the video: across the whole width, as without a panel.
+    const auto tall = fitRect({460, 344}, {600, 800}, 400.0f);
+    CHECK(tall.size.x == doctest::Approx(600.0f));
+    CHECK(tall.position.x == doctest::Approx(0.0f));
+    CHECK(tall.position.y == doctest::Approx((800.0f - tall.size.y) / 2.0f));
+}
+
 TEST_CASE("A house's video sounds with it, round after round, and is silent once the screen goes" *
           doctest::skip(!mm6r::test::hasData())) {
     const auto catalog = mm6r::assets::AssetCatalog::open(*mm6r::test::dataPath());

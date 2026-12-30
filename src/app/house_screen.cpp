@@ -120,6 +120,14 @@ Cover fitRect(IVec2 image, IVec2 frame) {
             .size = size};
 }
 
+Cover fitRect(IVec2 image, IVec2 frame, float room) {
+    auto fit = fitRect(image, frame);
+    // In the middle of the room left of the panel; wider than it, from the
+    // left edge, the rest under the panel (the user's look).
+    fit.position.x = std::max((room - fit.size.x) / 2.0f, std::min(0.0f, fit.position.x));
+    return fit;
+}
+
 Cover boxLeftOf(Vec2 box, float frameHeight, Vec2 frame, float right, float bottom) {
     if (box.x <= 0.0f || box.y <= 0.0f || frameHeight <= 0.0f) {
         return {};
@@ -243,7 +251,9 @@ void HouseScreen::draw(render::Canvas& canvas, IVec2 viewport, const assets::Fon
         canvas.fill({0.0f, 0.0f}, frame, 0x000000FF);
     }
     if (m_frame.valid() && !content.overWorld) {
-        const auto fit = fitRect(m_frame.size(), viewport);
+        // Left of the panel where it is shown, the whole frame where only the name is.
+        const float room = content.nameOnly ? frame.x : frame.x - margin - panelWidth(frame);
+        const auto fit = fitRect(m_frame.size(), viewport, room);
         if (m_backdrop.valid() && (fit.size.x < frame.x || fit.size.y < frame.y)) {
             const std::array<render::Canvas::Quad, 1> backdrop{
                 render::Canvas::Quad{.position = {0.0f, 0.0f}, .size = frame}};

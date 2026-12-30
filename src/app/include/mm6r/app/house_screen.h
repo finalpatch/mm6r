@@ -24,7 +24,13 @@ struct Cover {
     Vec2 position{0.0f};
     Vec2 size{0.0f};
 };
+// Where an image of `image` pixels goes to show whole in a frame of `frame`
+// pixels, keeping its proportions: centred, the rest of the frame left.
 [[nodiscard]] Cover fitRect(IVec2 image, IVec2 frame);
+// The same with a panel from `room` on: in the middle of the room left of the
+// panel, else from the left edge with the rest under the panel; across the
+// whole width where the frame is narrower than the image.
+[[nodiscard]] Cover fitRect(IVec2 image, IVec2 frame, float room);
 
 // Where a box of a house or chest (a shelf, a bag, a chest: `box` at a
 // frame `frameHeight` tall, scaled with the frame of `frame` pixels) goes:
