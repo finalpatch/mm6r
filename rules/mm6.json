@@ -439,6 +439,11 @@
     {"key": "eradicated", "statisticPercents": {"might": 100, "intellect": 100, "personality": 100, "endurance": 100, "accuracy": 100, "speed": 100, "luck": 100}, "nameText": 76}
   ],
   "conditionGoodText": 98,
+  "classNamesText": 253,
+  "professionTexts": [153, 308, 309, 7, 306, 310, 311, 312, 313, 314, 105, 315, 316, 317, 115, 318, 319, 320, 321, 322,
+                      323, 293, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341,
+                      342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 305, 354, 355, 356, 357, 358, 359, 360,
+                      361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 42, 100, 373, 303, 374, 558],
   "conditionPriority": ["eradicated", "stoned", "dead", "unconscious", "asleep", "paralyzed", "disease3", "poison3", "disease2", "poison2", "disease1", "poison1", "insane", "drunk", "afraid", "weak", "cursed"],
   "buffs": {"character": ["attack", "damage", "haste", "shield", "armorClass", "luck", "intellect", "personality",
                           "accuracy", "speed", "might", "endurance"],

@@ -79,6 +79,7 @@ struct Arguments {
     bool god = false;                             // --god: the party takes no harm (checks)
     bool checkLog = false;                        // --check-log: what changed with no entry of the log, said
     bool console = false;                         // --console: a console window of its own
+    bool chinese = false; // --chinese: played as the Chinese edition on any data (a look at its labels)
     render::GraphicsApi graphics = render::GraphicsApi::Any; // --renderer=<name>
     std::string card; // --card=N: the N-th graphics card of the log's list (local builds only)
     bool valid = true;
@@ -168,6 +169,8 @@ bool developerOption(std::string_view text, Arguments& result) {
         result.checkLog = true;
     } else if (text == "--console") {
         result.console = true;
+    } else if (text == "--chinese") {
+        result.chinese = true;
     } else if (text.starts_with(kCardOption)) {
         result.card = text.substr(kCardOption.size());
         result.valid = result.valid && !result.card.empty();
@@ -378,7 +381,7 @@ int play(const Arguments& args) {
 #if defined(MM6R_DEVELOPER_OPTIONS)
         log->critical("usage: mm6r [--map=<file.odm|file.blv>] [--party=<save.mm6>] [--press=<keys>] "
                       "[--shot=<file.png>] [--frames=<n>] [--at=x,y,z,yaw] [--ticks=<n>] [--learn=<spells>] "
-                      "[--give=<items>] [--god] [--check-log] [--card=<n>] [--console] "
+                      "[--give=<items>] [--god] [--check-log] [--card=<n>] [--console] [--chinese] "
                       "[--renderer=d3d12|d3d11|vulkan|opengl|metal] <game dir> (or set "
                       "MM6R_DATA_PATH, or put mm6r.exe into the game's folder)");
 #else
@@ -473,10 +476,29 @@ int play(const Arguments& args) {
     if (!maps) {
         return fail(maps.error());
     }
-    const bool chinese = data::isChineseEdition(maps.value().text());
-    core::setTextEncoding(chinese ? core::TextEncoding::Gbk : core::TextEncoding::Western);
+    // The edition by the language MM6.exe marks its resources with; with no
+    // MM6.exe, by its texts. --chinese (local builds): our own strings in
+    // Chinese over any data, a Chinese font of the system's where the exe
+    // has none, to see the labels.
     const auto raw = readGameExe(*gameDir);
     const auto exe = std::as_bytes(std::span(raw));
+    const auto language = data::exeLanguage(exe);
+    bool chinese = false;
+    if (args.chinese) {
+        chinese = true;
+        log->info("edition: Chinese, as --chinese asks");
+    } else if (language) {
+        chinese = data::simplifiedChinese(*language);
+        log->info("edition: MM6.exe's language {}{}", *language, chinese ? ", Simplified Chinese" : "");
+    } else {
+        chinese = data::isChineseEdition(maps.value().text());
+        log->info("edition: no MM6.exe with resources; by its texts {}", chinese ? "Chinese" : "Western");
+    }
+    core::setTextEncoding(chinese ? core::TextEncoding::Gbk : core::TextEncoding::Western);
+    // Its class.txt keeps English names: GLOBAL.TXT's instead.
+    if (chinese && rules.characters.classNamesText > 0) {
+        maps.value().nameClassesFromText(static_cast<std::size_t>(rules.characters.classNamesText));
+    }
     if (chinese) {
         auto loaded = assets::FontAtlas::selectChineseFont(settings.chineseFont, exe);
         if (!loaded) {

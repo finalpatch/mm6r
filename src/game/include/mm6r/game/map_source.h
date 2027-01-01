@@ -163,6 +163,10 @@ public:
     // game's.
     void setSaved(std::shared_ptr<const data::LodArchive> save) { m_saved = std::move(save); }
     [[nodiscard]] const std::shared_ptr<const data::LodArchive>& saved() const noexcept { return m_saved; }
+    // The classes named by GLOBAL.TXT from its text `first` on, in their
+    // order, instead of by class.txt (a Chinese edition's keeps English
+    // names there); a text it has not leaves the name as it is.
+    void nameClassesFromText(std::size_t first);
 
     [[nodiscard]] core::Result<data::IndoorMapFiles> indoor(std::string_view name) const override;
     [[nodiscard]] core::Result<data::OutdoorMapFiles> outdoor(std::string_view name) const override;

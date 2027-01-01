@@ -49,7 +49,8 @@ inline constexpr int kMostMouseSpeed = 400;
 // section as shipped, ui/mm6r.ini): Fullscreen, Maximized, InvertMouse,
 // AlwaysRun, JumpFlies, WalkSound, ShowDamage, ShowOutline, SkipIntro and UseSystemCursor (0 or 1),
 // WindowWidth and WindowHeight (whole numbers from 1), MusicVolume, SoundVolume and VoiceVolume (0 to 100),
-// MouseSpeed (10 to 400), ChineseFont (applied on restart),
+// MouseSpeed (10 to 400), ChineseFont (a Chinese edition's font: auto, original or a Windows font family;
+// taken at the next start, written only when not auto),
 // and each command of ControlKeys by its name, its keys by name with commas between
 // them (no key: nothing after the =). A key of the section not known is an error.
 [[nodiscard]] core::Result<Settings> readSettings(const IniFile& file, const IniFile& defaults,

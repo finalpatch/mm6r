@@ -4,6 +4,7 @@
 #include "mm6r/core/text_encoding.h"
 #include "mm6r/data/exe_cursor.h"
 #include "mm6r/game/map_source.h"
+#include "mm6r/rules/ruleset.h"
 #include "mm6r/ui/coloured_text.h"
 #include "mm6r/ui/spell_text.h"
 #include "mm6r/ui/strings.h"
@@ -11,6 +12,7 @@
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -24,21 +26,37 @@ struct ChineseText {
 };
 } // namespace
 
-TEST_CASE("Chinese class names cover all six classes and their promotions" *
+TEST_CASE("The classes' and professions' names in GLOBAL.TXT are where the rules say" *
           doctest::skip(!mm6r::test::hasData())) {
-    const ChineseText selected;
-    const auto maps = mm6r::game::LodMapSource::open(*mm6r::test::dataPath());
+    const auto rules = mm6r::rules::loadRuleset(std::filesystem::path(MM6R_RULES_DIR), "mm6");
+    REQUIRE(rules.ok());
+    const auto& characters = rules.value().characters;
+    REQUIRE(characters.classNamesText > 0);
+    auto maps = mm6r::game::LodMapSource::open(*mm6r::test::dataPath());
     REQUIRE(maps.ok());
-    if (!mm6r::data::isChineseEdition(maps.value().text())) {
-        return;
-    }
-    const auto& names = maps.value().classNames();
-    REQUIRE(names.size() == 18);
-    for (std::size_t i = 0; i < names.size(); ++i) {
+    const auto english = maps.value().classNames();
+    REQUIRE(english.size() == 18);
+    maps.value().nameClassesFromText(static_cast<std::size_t>(characters.classNamesText));
+    const auto& named = maps.value().classNames();
+    std::size_t same = 0;
+    for (std::size_t i = 0; i < named.size(); ++i) {
         CAPTURE(i);
-        const auto localized = maps.value().text().at(253 + i);
-        REQUIRE_FALSE(localized.empty());
-        CHECK(names[i] == localized);
+        const auto text = maps.value().text().at(static_cast<std::size_t>(characters.classNamesText) + i);
+        REQUIRE_FALSE(text.empty());
+        CHECK(named[i] == text);
+        same += named[i] == english[i] ? 1 : 0;
+    }
+    // A Western edition's GLOBAL.TXT holds class.txt's names there but a
+    // spelling or two (Archmage, Arch Mage).
+    if (!mm6r::data::isChineseEdition(maps.value().text())) {
+        CHECK(same + 2 >= named.size());
+    }
+    // Each profession's text there, and in a Western edition NPCPROF.TXT's name.
+    REQUIRE(characters.professionTexts.size() > 1);
+    for (std::size_t n = 1; n < characters.professionTexts.size(); ++n) {
+        CAPTURE(n);
+        const auto text = maps.value().text().at(static_cast<std::size_t>(characters.professionTexts[n]));
+        CHECK_FALSE(text.empty());
     }
 }
 
@@ -49,24 +67,26 @@ TEST_CASE("Chinese edition detection uses GLOBAL.TXT independently of the execut
         REQUIRE(table.ok());
         return isChineseEdition(NumberedText::parse(table.value()));
     };
-    CHECK(detect("1\t\xC3\xFC\xD6\xD0\xC2\xCA\r\n"));
-    CHECK(detect("1\tModified\n5\t\xC4\xEA\xC1\xE4\n"));
+    // GBK words (of our own, not the edition's texts) are two bytes above ASCII a character.
+    CHECK(detect("1\t\xD6\xD0\xCE\xC4\r\n"));
+    CHECK(detect("1\tOK\n3\t\xD6\xD0\xCE\xC4\xD6\xD0\xCE\xC4\n5\t\xD6\xD0\xCE\xC4\n"));
+    CHECK_FALSE(detect("1\tModified\n5\t\xD6\xD0\xCE\xC4\n"));
     CHECK_FALSE(detect("1\tAccuracy\n3\tAdventurer\n5\tAge\n"));
     CHECK_FALSE(detect("1\tPr\xE9"
                        "cision\n"));
     CHECK_FALSE(isChineseEdition(NumberedText{}));
 }
 
-TEST_CASE("Chinese font settings round trip and legacy Language is ignored") {
+TEST_CASE("The Chinese font setting round trips, written only when chosen") {
     using namespace mm6r::app;
     const auto defaults = IniFile::parse("");
-    const auto read = readSettings(IniFile::parse("[mm6r]\nLanguage=zh-CN\n"), defaults, "test");
+    const auto read = readSettings(IniFile::parse("[mm6r]\n"), defaults, "test");
     REQUIRE(read.ok());
+    CHECK(read.value().chineseFont == "auto");
     auto ini = IniFile::parse("");
     putSettings(ini, read.value());
-    CHECK_FALSE(ini.get("mm6r", "Language").has_value());
-    CHECK(ini.get("mm6r", "ChineseFont") == "auto");
-    auto options = IniFile::parse("[mm6r]\nLanguage=zh-CN\n");
+    CHECK_FALSE(ini.get("mm6r", "ChineseFont").has_value());
+    auto options = IniFile::parse("[mm6r]\n");
     for (const auto* face : {"original", "FangSong", "Microsoft YaHei"}) {
         options.set("mm6r", "ChineseFont", face);
         const auto updated = readSettings(options, defaults, "test");
@@ -80,7 +100,6 @@ TEST_CASE("Chinese font settings round trip and legacy Language is ignored") {
     const auto automatic = readSettings(options, defaults, "test");
     REQUIRE(automatic.ok());
     CHECK(automatic.value().chineseFont == "auto");
-    CHECK(readSettings(IniFile::parse("[mm6r]\nLanguage=../bad\n"), defaults, "test").ok());
 }
 
 TEST_CASE("Chinese UI translates every string and preserves placeholders") {

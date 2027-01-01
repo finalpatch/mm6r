@@ -324,6 +324,24 @@ Result<void> readConditions(const nlohmann::json& root, std::string_view source,
         }
         rules.goodConditionText = good->get<int>();
     }
+    if (const auto first = root.find("classNamesText"); first != root.end()) {
+        if (!first->is_number_unsigned()) {
+            return makeError("a whole number is required", std::format("{}: classNamesText", source));
+        }
+        rules.classNamesText = first->get<int>();
+    }
+    if (const auto texts = root.find("professionTexts"); texts != root.end()) {
+        if (!texts->is_array()) {
+            return makeError("a list of whole numbers is required",
+                             std::format("{}: professionTexts", source));
+        }
+        for (const auto& text : *texts) {
+            if (!text.is_number_unsigned()) {
+                return makeError("a whole number is required", std::format("{}: professionTexts", source));
+            }
+            rules.professionTexts.push_back(text.get<int>());
+        }
+    }
     // Lists of conditions by their keys: their indices in `conditions`.
     for (const auto& [name, out] : {std::pair{"conditionPriority", &rules.conditionPriority},
                                     std::pair{"conditionsUnable", &rules.conditionsUnable}}) {

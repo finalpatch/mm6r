@@ -33,10 +33,22 @@ std::string_view NumberedText::at(std::size_t number) const {
 }
 
 bool isChineseEdition(const NumberedText& global) {
-    // GBK labels in GLOBAL.TXT: Accuracy, Adventurer, Age. A translated
-    // installation can still have a patched or missing MM6.exe.
-    return global.at(1) == "\xC3\xFC\xD6\xD0\xC2\xCA" || global.at(3) == "\xC3\xB0\xCF\xD5\xD5\xDF" ||
-           global.at(5) == "\xC4\xEA\xC1\xE4";
+    // Written in a double-byte code page, its texts are mostly bytes above
+    // ASCII, each character two of them; a Western edition's are ASCII but
+    // an accent here and there. Read from the texts alone: a translated
+    // copy can have a patched or missing MM6.exe.
+    std::size_t high = 0;
+    std::size_t all = 0;
+    for (const auto& text : global.strings()) {
+        for (const char c : text) {
+            const auto byte = static_cast<unsigned char>(c);
+            if (byte > 0x20) {
+                ++all;
+                high += byte >= 0x80 ? 1 : 0;
+            }
+        }
+    }
+    return all != 0 && high * 2 > all;
 }
 
 } // namespace mm6r::data

@@ -123,9 +123,6 @@ core::Result<Settings> readSettings(const IniFile& file, const IniFile& defaults
                 percent = target;
             }
         }
-        if (lower == "language") {
-            continue; // Legacy setting, not a key binding.
-        }
         if (lower == "chinesefont") {
             const auto font = lowered(value);
             if (font.empty() || font == "n/a" || font == "auto") {
@@ -176,7 +173,10 @@ void putDisplay(IniFile& file, const DisplaySettings& display) {
 }
 
 void putSettings(IniFile& file, const Settings& settings) {
-    file.set(kSettingsSection, "ChineseFont", settings.chineseFont);
+    // Written only when chosen: an English copy's file never names it.
+    if (settings.chineseFont != "auto") {
+        file.set(kSettingsSection, "ChineseFont", settings.chineseFont);
+    }
     putDisplay(file, settings.display);
     file.set(kSettingsSection, kMusicVolume, std::to_string(settings.musicVolume));
     file.set(kSettingsSection, kSoundVolume, std::to_string(settings.soundVolume));

@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -12,6 +13,17 @@ namespace mm6r::data {
 
 // Borrow a numbered FNT resource from the Chinese edition, or an empty span.
 [[nodiscard]] std::span<const std::byte> exeFont(std::span<const std::byte> exe, std::uint32_t id);
+
+// The language a Windows program (`exe`) marks its resources with, as each
+// resource is kept under one (the third level of their directories): its
+// version information's (type 16, number 1), else its first resource's. A
+// Windows language number: the English MM6.exe's are 1033 (English, United
+// States). None if it is not a program with resources.
+[[nodiscard]] std::optional<std::uint16_t> exeLanguage(std::span<const std::byte> exe);
+
+// Whether the Windows language number `language` is Simplified Chinese
+// (Chinese, of the People's Republic or Singapore), written in GBK.
+[[nodiscard]] bool simplifiedChinese(std::uint16_t language) noexcept;
 
 // A cursor of the game's program, as Windows keeps it among its resources.
 struct ExeCursor {

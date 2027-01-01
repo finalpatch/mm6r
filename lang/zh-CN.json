@@ -1,6 +1,8 @@
 {
   "item": {
-    "charges": "剩余次数"
+    "charges": "剩余次数",
+    "nobody": "无人",
+    "usedBy": "可使用者：%s"
   },
   "profession": {
     "15": "武器教练",

@@ -204,6 +204,12 @@ struct CharacterRules {
     std::vector<std::size_t> conditionPriority; // indices of `conditions`, the one shown first
     std::vector<std::size_t> conditionsUnable;  // indices of `conditions` under which one cannot act
     int goodConditionText = 0;                  // the name of no condition in GLOBAL.TXT
+    // The classes' names in GLOBAL.TXT: the first's text, the rest after it
+    // in the order of the exe (a line's three tiers together); 0: none.
+    int classNamesText = 0;
+    // The NPC professions' names in GLOBAL.TXT by profession number (the
+    // exe's table of them).
+    std::vector<int> professionTexts;
     CharacterLimits limits;
     AgeEffects age;
     ItemBonusRules itemBonuses;

@@ -89,7 +89,38 @@ public:
         return m_exe.subspan(*at, *size);
     }
 
+    // The language of the first resource of `type` numbered `id` (a type
+    // or number of 0: the first of them).
+    std::optional<std::uint16_t> language(std::uint32_t type, std::uint32_t id) const {
+        const auto byType = entry(0, [type](std::uint32_t key) { return type == 0 || key == type; });
+        if (!byType || (*byType & kHighBit) == 0) {
+            return std::nullopt;
+        }
+        const auto byName =
+            entry(*byType & ~kHighBit, [id](std::uint32_t key) { return id == 0 || key == id; });
+        if (!byName || (*byName & kHighBit) == 0) {
+            return std::nullopt;
+        }
+        const auto key = firstKey(*byName & ~kHighBit);
+        constexpr std::uint32_t kLanguages = 0xFFFF;
+        if (!key || *key > kLanguages) {
+            return std::nullopt;
+        }
+        return static_cast<std::uint16_t>(*key);
+    }
+
 private:
+    // The name or number of the first entry of the directory at `directory`.
+    std::optional<std::uint32_t> firstKey(std::uint32_t directory) const {
+        const auto at = m_root + directory;
+        const auto named = number(m_exe, at + 12, 2);
+        const auto numbered = number(m_exe, at + 14, 2);
+        if (!named || !numbered || *named + *numbered == 0) {
+            return std::nullopt;
+        }
+        return number(m_exe, at + 16, 4);
+    }
+
     std::optional<std::size_t> offsetOf(std::uint32_t rva) const {
         constexpr std::size_t kSection = 40;
         for (std::size_t i = 0; i < m_sections; ++i) {
@@ -226,6 +257,28 @@ core::Result<ExeCursor> readExeCursor(std::span<const std::byte> exe, std::strin
         }
     }
     return out;
+}
+
+std::optional<std::uint16_t> exeLanguage(std::span<const std::byte> exe) {
+    Resources resources(exe);
+    if (!resources.open()) {
+        return std::nullopt;
+    }
+    constexpr std::uint32_t kVersion = 16;
+    if (const auto version = resources.language(kVersion, 1)) {
+        return version;
+    }
+    return resources.language(0, 0);
+}
+
+bool simplifiedChinese(std::uint16_t language) noexcept {
+    // The low ten bits the language, the rest its country.
+    constexpr std::uint16_t kChinese = 0x04;
+    constexpr std::uint16_t kPeoplesRepublic = 0x02;
+    constexpr std::uint16_t kSingapore = 0x04;
+    const auto primary = static_cast<std::uint16_t>(language & 0x3FFU);
+    const auto country = static_cast<std::uint16_t>(language >> 10U);
+    return primary == kChinese && (country == kPeoplesRepublic || country == kSingapore);
 }
 
 std::span<const std::byte> exeFont(std::span<const std::byte> exe, std::uint32_t id) {

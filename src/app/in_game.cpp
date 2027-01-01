@@ -2395,14 +2395,9 @@ std::string InGame::withProfession(const std::string& name, std::uint32_t profes
     if (kind == nullptr || kind->name.empty()) {
         return name;
     }
-    // The Chinese NPCPROF.TXT keeps English labels. Index GLOBAL.TXT by profession ID.
-    // MM6.exe 0x490110 copies GLOBAL pointers (0x69f178) into the table at 0x73c678.
-    static constexpr std::array<std::size_t, 78> titles{
-        153, 308, 309, 7,   306, 310, 311, 312, 313, 314, 105, 315, 316, 317, 115, 318, 319, 320, 321, 322,
-        323, 293, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341,
-        342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 305, 354, 355, 356, 357, 358, 359, 360,
-        361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 42,  100, 373, 303, 374, 558,
-    };
+    // A Chinese edition's NPCPROF.TXT keeps English names: GLOBAL.TXT's by
+    // the exe's table of them (CharacterRules::professionTexts).
+    const auto& titles = m_characterRules.professionTexts;
     const auto& text = m_maps->text();
     std::string_view title = kind->name;
     if (core::textEncoding() == core::TextEncoding::Gbk && profession > 0 && profession < titles.size()) {
@@ -2410,7 +2405,8 @@ std::string InGame::withProfession(const std::string& name, std::uint32_t profes
         if (m_characterWindow && m_characterWindow->strings().has(key)) {
             return ui::filledPattern(text.at(kOwnerText), {name, m_characterWindow->strings().get(key)});
         }
-        if (const auto translated = text.at(titles[profession]); !translated.empty()) {
+        if (const auto translated = text.at(static_cast<std::size_t>(titles[profession]));
+            !translated.empty()) {
             title = translated;
         }
     }

@@ -126,6 +126,26 @@ TEST_CASE("readExeCursor: another name, or not a program, is an error") {
     CHECK_FALSE(readExeCursor(cut, "TARGET", "test.exe").ok());
 }
 
+TEST_CASE("exeLanguage reads the language a program's resources are marked with") {
+    using mm6r::data::exeLanguage;
+    CHECK(exeLanguage(program("TARGET")) == 1033);
+    auto chinese = program("TARGET");
+    // Its first resource (cursor 1) marked Chinese of the People's Republic.
+    put(chinese, 0x200 + 0x50 + 0x10, 2052, 4);
+    CHECK(exeLanguage(chinese) == 2052);
+    CHECK_FALSE(exeLanguage(std::vector<std::byte>(16)).has_value());
+}
+
+TEST_CASE("simplifiedChinese: Chinese of the People's Republic and Singapore, not Taiwan's or English") {
+    using mm6r::data::simplifiedChinese;
+    CHECK(simplifiedChinese(2052));
+    CHECK(simplifiedChinese(4100));
+    CHECK_FALSE(simplifiedChinese(1028)); // Taiwan: Traditional, Big5
+    CHECK_FALSE(simplifiedChinese(1033));
+    CHECK_FALSE(simplifiedChinese(1041)); // Japanese
+    CHECK_FALSE(simplifiedChinese(1042)); // Korean
+}
+
 TEST_CASE("readExeCursor reads the arrow and target of the player's MM6.exe") {
     const auto data = mm6r::test::dataPath();
     if (!data) {
@@ -148,6 +168,8 @@ TEST_CASE("readExeCursor reads the arrow and target of the player's MM6.exe") {
     for (std::size_t i = 0; i < raw.size(); ++i) {
         bytes[i] = static_cast<std::byte>(raw[i]);
     }
+    // Its resources are marked with a language.
+    CHECK(mm6r::data::exeLanguage(bytes).has_value());
     for (const auto* name : {"ARROW", "TARGET"}) {
         CAPTURE(name);
         const auto cursor = readExeCursor(bytes, name, exe.filename().string());
