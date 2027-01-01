@@ -5,6 +5,7 @@
 #include "mm6r/app/screen.h"
 #include "mm6r/core/result.h"
 
+#include <string>
 #include <string_view>
 
 namespace mm6r::app {
@@ -16,6 +17,7 @@ inline constexpr std::string_view kSettingsSection = "mm6r";
 // the window, the keys, the volumes of the music, the sounds and the voices
 // in percent, and the mouse's speed in free look in percent of its own.
 struct Settings {
+    std::string chineseFont = "auto"; // auto, original or a Windows font family. Restart to apply.
     DisplaySettings display;
     ControlKeys keys;
     int musicVolume = 0;
@@ -47,7 +49,8 @@ inline constexpr int kMostMouseSpeed = 400;
 // section as shipped, ui/mm6r.ini): Fullscreen, Maximized, InvertMouse,
 // AlwaysRun, JumpFlies, WalkSound, ShowDamage, ShowOutline, SkipIntro and UseSystemCursor (0 or 1),
 // WindowWidth and WindowHeight (whole numbers from 1), MusicVolume, SoundVolume and VoiceVolume (0 to 100),
-// MouseSpeed (10 to 400), and each command of ControlKeys by its name, its keys by name with commas between
+// MouseSpeed (10 to 400), ChineseFont (applied on restart),
+// and each command of ControlKeys by its name, its keys by name with commas between
 // them (no key: nothing after the =). A key of the section not known is an error.
 [[nodiscard]] core::Result<Settings> readSettings(const IniFile& file, const IniFile& defaults,
                                                   std::string_view source);

@@ -1,5 +1,7 @@
 #include "mm6r/ui/spell_text.h"
 
+#include "mm6r/core/text_encoding.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -14,6 +16,9 @@ namespace {
 
 // The text (Windows-1252) with straight quotes and no space too many.
 std::string tidied(std::string_view text) {
+    if (core::textEncoding() == core::TextEncoding::Gbk) {
+        return std::string(text);
+    }
     std::string out;
     out.reserve(text.size());
     std::size_t spaces = 0;

@@ -28,4 +28,6 @@ private:
     std::vector<std::string> m_strings; // by number, gaps empty
 };
 
+[[nodiscard]] bool isChineseEdition(const NumberedText& global);
+
 } // namespace mm6r::data

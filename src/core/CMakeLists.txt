@@ -11,6 +11,7 @@ mm6r_add_module(core
         png.cpp
         random.cpp
         staged_work.cpp
+        text_encoding.cpp
         version.cpp
         vfs.cpp
     DEPS
@@ -18,6 +19,11 @@ mm6r_add_module(core
         spdlog::spdlog
         ZLIB::ZLIB
 )
+
+if(NOT WIN32)
+    find_package(Iconv REQUIRED)
+    target_link_libraries(mm6r_core PRIVATE Iconv::Iconv)
+endif()
 
 # The build's version, written at every build (cmake/build_version.cmake).
 set(MM6R_VERSION_HEADER ${CMAKE_CURRENT_BINARY_DIR}/generated/mm6r_build_version.h)

@@ -41,9 +41,13 @@ endif()
 
 foreach(group dome fire fireshadow gem imgui lacquer outline plasma shadow sky smoke tube world)
     set(shader_dir ${PROJECT_SOURCE_DIR}/shaders/${group})
+    set(extra_shaders)
+    if(group STREQUAL "imgui")
+        list(APPEND extra_shaders ${shader_dir}/fs_chinese.sc)
+    endif()
     mm6r_add_shaders(mm6r_render
         GROUP ${group}
         VARYING ${shader_dir}/varying.def.sc
-        SHADERS ${shader_dir}/vs_${group}.sc ${shader_dir}/fs_${group}.sc
+        SHADERS ${shader_dir}/vs_${group}.sc ${shader_dir}/fs_${group}.sc ${extra_shaders}
     )
 endforeach()

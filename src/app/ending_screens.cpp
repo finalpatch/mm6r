@@ -123,7 +123,8 @@ void EndingScreens::draw(render::Canvas& canvas, IVec2 viewport) const {
             quads.push_back({.position = origin + (glyph.position * scale),
                              .size = glyph.size * scale,
                              .uvMin = glyph.uvMin,
-                             .uvMax = glyph.uvMax});
+                             .uvMax = glyph.uvMax,
+                             .chinese = glyph.chinese});
         }
     };
     line(m_content.title, kTitleTop);

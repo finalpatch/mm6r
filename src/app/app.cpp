@@ -11,10 +11,12 @@
 #include "mm6r/app/title_flow.h"
 #include "mm6r/app/title_screens.h"
 #include "mm6r/assets/asset_catalog.h"
+#include "mm6r/assets/font_atlas.h"
 #include "mm6r/assets/still_water.h"
 #include "mm6r/audio/mixer.h"
 #include "mm6r/audio/sound_bank.h"
 #include "mm6r/core/log.h"
+#include "mm6r/core/text_encoding.h"
 #include "mm6r/core/version.h"
 #include "mm6r/data/ddm.h"
 #include "mm6r/data/dlv.h"
@@ -238,8 +240,8 @@ Arguments parseArguments(int argc, char** argv) {
     return result;
 }
 
-// Read the player's MM6.exe once. Either cursor may be missing.
-GameCursors exeCursors(const std::filesystem::path& gameDir) {
+// Read the original program once for its cursor and optional Chinese fonts.
+std::vector<char> readGameExe(const std::filesystem::path& gameDir) {
     std::error_code error;
     for (const auto& file : std::filesystem::directory_iterator(gameDir, error)) {
         auto lower = file.path().filename().string();
@@ -250,17 +252,19 @@ GameCursors exeCursors(const std::filesystem::path& gameDir) {
             continue;
         }
         std::ifstream in(file.path(), std::ios::binary);
-        const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        const auto bytes = std::as_bytes(std::span(raw));
-        const auto read = [&](std::string_view name) -> std::optional<data::ExeCursor> {
-            auto cursor = data::readExeCursor(bytes, name, file.path().filename().string());
-            if (!cursor) {
-                core::logger("app")->warn("{}: {}", cursor.error().message, cursor.error().context);
-                return std::nullopt;
-            }
-            return std::move(cursor).value();
-        };
-        return {.arrow = read("ARROW"), .target = read("TARGET")};
+        return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    }
+    return {};
+}
+
+std::optional<data::ExeCursor> exeCursor(std::span<const std::byte> bytes, std::string_view name) {
+    if (!bytes.empty()) {
+        auto cursor = data::readExeCursor(bytes, name, "MM6.exe");
+        if (!cursor) {
+            core::logger("app")->warn("{}: {}", cursor.error().message, cursor.error().context);
+            return std::nullopt;
+        }
+        return std::move(cursor).value();
     }
     return {};
 }
@@ -415,7 +419,6 @@ int play(const Arguments& args) {
     if (!args.map.empty()) {
         rules.newGame.map = args.map;
     }
-    const auto cursors = exeCursors(*gameDir);
     platform::setCrashNote("game", gameDir->generic_string());
     // What mm6r writes of its own beside its files (the images made once,
     // the notes of F6 and of slow frames), else in the user's folder.
@@ -424,60 +427,7 @@ int play(const Arguments& args) {
         log->info("{} cannot be written: mm6r's files go into {}", ownFiles().written.generic_string(),
                   written.generic_string());
     }
-    // The images made once: among mm6r's own written files.
-    auto catalog = assets::AssetCatalog::open(*gameDir, written / "mm6r-ui");
-    if (!catalog) {
-        return fail(catalog.error());
-    }
-    catalog.value().setOwnImages(ownFiles().ui / "images");
-    // The art pack beside the program, among mm6r's own files (07).
-    // The kinds of fire of ours (05-rendering.md).
-    {
-        const auto file = ownFiles().ui / "fires.json";
-        const auto text = readText(file);
-        if (auto kinds = assets::parseFireKinds(text, file.generic_string())) {
-            catalog.value().setFireKinds(std::move(kinds).value());
-        } else {
-            core::logger("app")->warn("fires: {}: {}", kinds.error().message, kinds.error().context);
-        }
-        if (auto lights = assets::parseObjectLights(text, file.generic_string())) {
-            catalog.value().setObjectLights(std::move(lights).value());
-        } else {
-            core::logger("app")->warn("fires: {}: {}", lights.error().message, lights.error().context);
-        }
-    }
-    // The dungeons' still water (05-rendering.md).
-    {
-        const auto file = ownFiles().ui / "water.json";
-        if (auto still = assets::parseStillWater(readText(file), file.generic_string())) {
-            catalog.value().setStillWater(std::move(still).value());
-        } else {
-            core::logger("app")->warn("water: {}: {}", still.error().message, still.error().context);
-        }
-    }
-    if (auto pack = assets::ArtPack::open(ownFiles().written / "art")) {
-        catalog.value().setArtPack(std::move(pack).value());
-    } else {
-        core::logger("app")->warn("art pack: {}: {}", pack.error().message, pack.error().context);
-    }
-    auto maps = game::LodMapSource::open(*gameDir);
-    if (!maps) {
-        return fail(maps.error());
-    }
 
-    // The original's sounds; the game goes on silent without them or a device.
-    std::optional<audio::SoundBank> sounds;
-    if (auto bank = audio::SoundBank::open(*gameDir)) {
-        sounds.emplace(std::move(bank).value());
-    } else {
-        log->warn("no sounds: {}: {}", bank.error().context, bank.error().message);
-    }
-    const auto mixer = audio::Mixer::open();
-    if (mixer == nullptr) {
-        log->warn("no sound device: the game is silent");
-    } else {
-        mixer->setBehind({.gain = rules.sounds.behindGain, .cutoff = rules.sounds.behindCutoff});
-    }
     // The player's settings: mm6r's section of the game's mm6.ini, shared
     // with the original (ADR-0017; mm6r.ini of a build run on a game
     // elsewhere), over the section as shipped; added to the file, with its
@@ -518,6 +468,71 @@ int play(const Arguments& args) {
             return fail(own.error());
         }
         settings = std::move(own).value();
+    }
+    auto maps = game::LodMapSource::open(*gameDir);
+    if (!maps) {
+        return fail(maps.error());
+    }
+    const bool chinese = data::isChineseEdition(maps.value().text());
+    core::setTextEncoding(chinese ? core::TextEncoding::Gbk : core::TextEncoding::Western);
+    const auto raw = readGameExe(*gameDir);
+    const auto exe = std::as_bytes(std::span(raw));
+    if (chinese) {
+        auto loaded = assets::FontAtlas::selectChineseFont(settings.chineseFont, exe);
+        if (!loaded) {
+            return fail(loaded.error());
+        }
+    }
+    const GameCursors cursors{.arrow = exeCursor(exe, "ARROW"), .target = exeCursor(exe, "TARGET")};
+    // The images made once: among mm6r's own written files.
+    auto catalog = assets::AssetCatalog::open(*gameDir, written / "mm6r-ui");
+    if (!catalog) {
+        return fail(catalog.error());
+    }
+    catalog.value().setOwnImages(ownFiles().ui / "images");
+    // The art pack beside the program, among mm6r's own files (07).
+    // The kinds of fire of ours (05-rendering.md).
+    {
+        const auto file = ownFiles().ui / "fires.json";
+        const auto text = readText(file);
+        if (auto kinds = assets::parseFireKinds(text, file.generic_string())) {
+            catalog.value().setFireKinds(std::move(kinds).value());
+        } else {
+            core::logger("app")->warn("fires: {}: {}", kinds.error().message, kinds.error().context);
+        }
+        if (auto lights = assets::parseObjectLights(text, file.generic_string())) {
+            catalog.value().setObjectLights(std::move(lights).value());
+        } else {
+            core::logger("app")->warn("fires: {}: {}", lights.error().message, lights.error().context);
+        }
+    }
+    // The dungeons' still water (05-rendering.md).
+    {
+        const auto file = ownFiles().ui / "water.json";
+        if (auto still = assets::parseStillWater(readText(file), file.generic_string())) {
+            catalog.value().setStillWater(std::move(still).value());
+        } else {
+            core::logger("app")->warn("water: {}: {}", still.error().message, still.error().context);
+        }
+    }
+    if (auto pack = assets::ArtPack::open(ownFiles().written / "art")) {
+        catalog.value().setArtPack(std::move(pack).value());
+    } else {
+        core::logger("app")->warn("art pack: {}: {}", pack.error().message, pack.error().context);
+    }
+
+    // The original's sounds; the game goes on silent without them or a device.
+    std::optional<audio::SoundBank> sounds;
+    if (auto bank = audio::SoundBank::open(*gameDir)) {
+        sounds.emplace(std::move(bank).value());
+    } else {
+        log->warn("no sounds: {}: {}", bank.error().context, bank.error().message);
+    }
+    const auto mixer = audio::Mixer::open();
+    if (mixer == nullptr) {
+        log->warn("no sound device: the game is silent");
+    } else {
+        mixer->setBehind({.gain = rules.sounds.behindGain, .cutoff = rules.sounds.behindCutoff});
     }
     // The music: the tracks of the game's Music folder, else of its Sounds
     // folder (the GOG copy's); without either, silence, and the log says where.

@@ -1,4 +1,5 @@
 find_package(doctest REQUIRED CONFIG)
+find_package(nlohmann_json REQUIRED CONFIG)
 
 add_executable(mm6r_tests
     unit/main.cpp
@@ -24,6 +25,7 @@ add_executable(mm6r_tests
     unit/ui/test_shapes.cpp
     unit/ui/test_clock_face.cpp
     unit/ui/test_coloured_text.cpp
+    unit/ui/test_chinese_text.cpp
     unit/ui/test_item_card.cpp
     unit/ui/test_spell_text.cpp
     unit/ui/test_character_card.cpp
@@ -59,6 +61,7 @@ add_executable(mm6r_tests
     unit/core/test_staged_work.cpp
     unit/core/test_version.cpp
     unit/core/test_vfs.cpp
+    unit/core/test_text_encoding.cpp
     unit/data/test_binary_reader.cpp
     unit/data/test_blv.cpp
     unit/data/test_blv_corpus.cpp
@@ -215,7 +218,7 @@ add_executable(mm6r_tests
 find_package(SDL3 REQUIRED CONFIG)
 
 target_link_libraries(mm6r_tests PRIVATE
-    mm6r::options mm6r::core mm6r::data mm6r::assets mm6r::audio mm6r::app mm6r::game mm6r::rules mm6r::platform mm6r::render mm6r::ui SDL3::SDL3 doctest::doctest)
+    mm6r::options mm6r::core mm6r::data mm6r::assets mm6r::audio mm6r::app mm6r::game mm6r::rules mm6r::platform mm6r::render mm6r::ui SDL3::SDL3 doctest::doctest nlohmann_json::nlohmann_json)
 
 target_include_directories(mm6r_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # The world's tests are more functions than an object file of MSVC's holds by

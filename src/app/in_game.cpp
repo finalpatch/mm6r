@@ -3,10 +3,12 @@
 #include "mm6r/app/places.h"
 #include "mm6r/app/rainfall.h"
 #include "mm6r/app/snowfall.h"
+#include "mm6r/app/typed_text.h"
 #include "mm6r/assets/outdoor_lighting.h"
 #include "mm6r/assets/outdoor_mesh.h"
 #include "mm6r/core/log.h"
 #include "mm6r/core/random.h"
+#include "mm6r/core/text_encoding.h"
 #include "mm6r/data/lod_image.h"
 #include "mm6r/game/aim.h"
 #include "mm6r/render/portal_visibility.h"
@@ -569,7 +571,8 @@ core::Result<std::unique_ptr<InGame>> InGame::start(const assets::AssetCatalog& 
     game->m_font = assets::FontAtlas::build(font.value());
     game->m_fontTexture = render::Texture(game->m_font->image(), render::Texture::Filter::Point);
     // The layouts and strings of the source tree until the game is packaged (M14).
-    auto strings = ui::Strings::load(ownFiles().lang / "en.json");
+    auto strings = ui::Strings::load(
+        ownFiles().lang / (core::textEncoding() == core::TextEncoding::Gbk ? "zh-CN.json" : "en.json"));
     if (!strings) {
         return strings.error();
     }
@@ -2392,7 +2395,26 @@ std::string InGame::withProfession(const std::string& name, std::uint32_t profes
     if (kind == nullptr || kind->name.empty()) {
         return name;
     }
-    return ui::filledPattern(m_maps->text().at(kOwnerText), {name, kind->name});
+    // The Chinese NPCPROF.TXT keeps English labels. Index GLOBAL.TXT by profession ID.
+    // MM6.exe 0x490110 copies GLOBAL pointers (0x69f178) into the table at 0x73c678.
+    static constexpr std::array<std::size_t, 78> titles{
+        153, 308, 309, 7,   306, 310, 311, 312, 313, 314, 105, 315, 316, 317, 115, 318, 319, 320, 321, 322,
+        323, 293, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341,
+        342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 305, 354, 355, 356, 357, 358, 359, 360,
+        361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 42,  100, 373, 303, 374, 558,
+    };
+    const auto& text = m_maps->text();
+    std::string_view title = kind->name;
+    if (core::textEncoding() == core::TextEncoding::Gbk && profession > 0 && profession < titles.size()) {
+        const auto key = std::format("profession.{}", profession);
+        if (m_characterWindow && m_characterWindow->strings().has(key)) {
+            return ui::filledPattern(text.at(kOwnerText), {name, m_characterWindow->strings().get(key)});
+        }
+        if (const auto translated = text.at(titles[profession]); !translated.empty()) {
+            title = translated;
+        }
+    }
+    return ui::filledPattern(text.at(kOwnerText), {name, title});
 }
 
 std::string InGame::characterHint(const rules::Character& character) const {
@@ -3218,9 +3240,12 @@ void InGame::stepInspect(float seconds) {
     }
     const auto& bonuses = m_maps->itemBonuses();
     const bool gold = (kind->equipStat == "Gold" || kind->equipStat == "gold") && item.special != 0;
+    ui::ItemCardTexts labels{.global = &text, .standard = &bonuses.standard, .special = &bonuses.special};
+    if (item.charges != 0 && m_characterWindow && m_characterWindow->strings().has("item.charges")) {
+        labels.chargesLabel = m_characterWindow->strings().get("item.charges");
+    }
     m_inspectedCard =
-        ui::itemCard(item, *kind, itemName(item), gold ? item.special : itemValue(item),
-                     {.global = &text, .standard = &bonuses.standard, .special = &bonuses.special});
+        ui::itemCard(item, *kind, itemName(item), gold ? item.special : itemValue(item), labels);
     // Who may use it (the user's design): green now, yellow once the skill
     // is learnt, else "nobody" red; the colours of the character card's.
     if (const auto uses = rules::itemUses(*kind, characters, m_characterRules, m_shops.guilds)) {
@@ -3313,17 +3338,12 @@ bool InGame::handlePrompt(const platform::Event& event) {
         } else if (typed ? event.key == Key::Escape : !event.repeat) {
             answer({});
         } else if (typed && event.key == Key::Backspace && !m_promptTyped.empty()) {
-            m_promptTyped.pop_back();
+            core::eraseLastTextUnit(m_promptTyped);
         }
     } else if (event.type == Type::MouseDown && !typed) {
         answer({});
     } else if (event.type == Type::TextInput && typed) {
-        for (const char c : event.text) {
-            if (static_cast<unsigned char>(c) >= 0x20 && static_cast<unsigned char>(c) < 0x7F &&
-                m_promptTyped.size() < kLongest) {
-                m_promptTyped += c;
-            }
-        }
+        m_promptTyped = withTyped(std::move(m_promptTyped), event.text, kLongest);
     }
     return true;
 }
@@ -9513,7 +9533,11 @@ std::string InGame::itemName(const rules::CharacterItem& item) const {
     if (suffix.empty()) {
         return name;
     }
-    return suffix.starts_with("of ") ? name + " " + std::string(suffix) : std::string(suffix) + " " + name;
+    // The Chinese edition puts the item name first for both bonus types.
+    if (core::textEncoding() == core::TextEncoding::Gbk || suffix.starts_with("of ")) {
+        return name + " " + std::string(suffix);
+    }
+    return std::string(suffix) + " " + name;
 }
 
 int InGame::itemValue(const rules::CharacterItem& item) const {

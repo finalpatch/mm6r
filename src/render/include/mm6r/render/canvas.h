@@ -23,6 +23,7 @@ public:
         Vec2 size{0.0f};
         Vec2 uvMin{0.0f};
         Vec2 uvMax{1.0f};
+        bool chinese = false;
     };
 
     static core::Result<std::unique_ptr<Canvas>> create();

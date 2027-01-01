@@ -1,6 +1,8 @@
 #include "mm6r/app/book_window.h"
 
 #include "mm6r/app/minimap.h"
+#include "mm6r/core/text_encoding.h"
+#include "mm6r/ui/coloured_text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -137,7 +139,11 @@ void write(render::Canvas& canvas, const assets::FontAtlas& font, const render::
     std::vector<render::Canvas::Quad> quads;
     quads.reserve(glyphs.size());
     for (const auto& g : glyphs) {
-        quads.push_back({.position = g.position, .size = g.size, .uvMin = g.uvMin, .uvMax = g.uvMax});
+        quads.push_back({.position = g.position,
+                         .size = g.size,
+                         .uvMin = g.uvMin,
+                         .uvMax = g.uvMax,
+                         .chinese = g.chinese});
     }
     canvas.draw(texture, quads, ink);
 }
@@ -221,8 +227,8 @@ std::unique_ptr<BookWindow> BookWindow::open(const assets::AssetCatalog& catalog
     if (auto exit = catalog.icon("TABEXIT", /*keyIndex0=*/true)) {
         window->m_exit = render::Texture(exit.value(), render::Texture::Filter::Linear);
     }
-    window->m_text = assets::FontAtlas::build(text.value());
-    window->m_title = assets::FontAtlas::build(title.value());
+    window->m_text = assets::FontAtlas::build(text.value(), assets::FontAtlas::Face::Heading);
+    window->m_title = assets::FontAtlas::build(title.value(), assets::FontAtlas::Face::BookTitle);
     window->m_textTexture = render::Texture(window->m_text->image(), render::Texture::Filter::Point);
     window->m_titleTexture = render::Texture(window->m_title->image(), render::Texture::Filter::Point);
     window->m_note = assets::FontAtlas::build(note.value());
@@ -949,6 +955,18 @@ void BookWindow::drawMap(render::Canvas& canvas, IVec2 viewport, const MapPage& 
 
 std::vector<std::string> wrapWords(std::string_view text, float width,
                                    const std::function<float(std::string_view)>& measure) {
+    if (core::textEncoding() == core::TextEncoding::Gbk) {
+        const auto wrapped = ui::wrapRuns({{.text = std::string(text), .colour = 0}}, width, measure);
+        std::vector<std::string> result;
+        for (const auto& line : wrapped) {
+            std::string joined;
+            for (const auto& run : line) {
+                joined += run.text;
+            }
+            result.push_back(std::move(joined));
+        }
+        return result;
+    }
     std::vector<std::string> lines;
     std::string line;
     std::size_t at = 0;

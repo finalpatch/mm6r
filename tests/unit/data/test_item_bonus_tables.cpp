@@ -77,6 +77,23 @@ TEST_CASE("SpecialBonusTable reads the rows that have a level") {
     CHECK(parsed.levels[1].maximum == 0);
 }
 
+TEST_CASE("Chinese bonus tables retain equipment columns and use hyphenated treasure ranges") {
+    const auto standard = StandardBonusTable::parse(
+        table("标准分数\t该项名称\tArm\tShld\tHelm\tBelt\tCape\tGaunt\tBoot\tRing\tAmul\r\n"
+              "力量\t精力类\t5\t0\t10\t10\t10\t10\t5\t10\t10\r\n"));
+    REQUIRE(standard.bonuses.size() == 1);
+    CHECK(standard.bonuses[0].chance[group(BonusGroup::Amulet)] == 10);
+    const auto special = SpecialBonusTable::parse(table(
+        "统计数值\t名称\tW1\tW2\tMiss\tArm\tShld\tHelm\tBelt\tCape\tGaunt\tBoot\tRing\tAmul\tValue\tLvl\r\n"
+        "Cold\tFrost\t20\t20\t20\t0\t0\t0\t0\t0\t0\t0\t0\t0\tX 2\tA\r\n"
+        "A= 3 - 4\r\nD= 5- 6\r\n"));
+    REQUIRE(special.bonuses.size() == 1);
+    CHECK(special.levels[0].minimum == 3);
+    CHECK(special.levels[0].maximum == 4);
+    CHECK(special.levels[3].minimum == 5);
+    CHECK(special.levels[3].maximum == 6);
+}
+
 TEST_CASE("RandomItemTable reads the chances of items and of bonuses") {
     const auto parsed = RandomItemTable::parse(table("Random\r\n"
                                                      "\t\tChance By Level\r\n"

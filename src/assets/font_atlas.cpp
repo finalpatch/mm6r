@@ -7,8 +7,9 @@
 
 namespace mm6r::assets {
 
-FontAtlas FontAtlas::build(const data::Font& font) {
+FontAtlas FontAtlas::build(const data::Font& font, Face face) {
     FontAtlas atlas;
+    atlas.m_encoding = core::textEncoding();
     atlas.m_height = font.height();
     // One clear column between glyphs keeps linear filtering from bleeding.
     int x = 1;
@@ -38,13 +39,31 @@ FontAtlas FontAtlas::build(const data::Font& font) {
             }
         }
     }
+    if (atlas.m_encoding == core::TextEncoding::Gbk) {
+        const auto& page = chinesePage();
+        atlas.m_chinese = page.faces[page.original ? static_cast<std::size_t>(face) : 0];
+        for (auto& [code, glyph] : atlas.m_chinese) {
+            // Compact UI lines advance by the font height minus three pixels.
+            glyph.width = std::max(1, atlas.m_height - 3);
+        }
+    }
     return atlas;
+}
+
+const FontAtlas::Glyph& FontAtlas::glyph(std::uint16_t code) const noexcept {
+    if (code < 256) {
+        // Chinese editions also contain standalone Western symbols, such
+        // as the copyright sign. Preserve those when they are not a pair.
+        return m_glyphs[code];
+    }
+    const auto found = m_chinese.find(code);
+    return found == m_chinese.end() ? m_glyphs['?'] : found->second;
 }
 
 float FontAtlas::width(std::string_view text, float scale) const noexcept {
     int total = 0;
-    for (const char c : text) {
-        const auto& glyph = m_glyphs[static_cast<std::uint8_t>(c)];
+    while (!text.empty()) {
+        const auto& glyph = this->glyph(core::takeTextUnit(text, m_encoding));
         total += glyph.before + glyph.width + glyph.after;
     }
     return static_cast<float>(total) * scale;
@@ -54,25 +73,40 @@ float FontAtlas::edgeWidth(std::string_view text, float scale) const noexcept {
     if (text.empty()) {
         return 0.0f;
     }
-    const auto& first = m_glyphs[static_cast<std::uint8_t>(text.front())];
-    const auto& last = m_glyphs[static_cast<std::uint8_t>(text.back())];
-    return width(text, scale) - (static_cast<float>(first.before + last.after) * scale);
+    const auto total = width(text, scale);
+    const auto& first = glyph(core::takeTextUnit(text, m_encoding));
+    const Glyph* last = &first;
+    while (!text.empty()) {
+        last = &glyph(core::takeTextUnit(text, m_encoding));
+    }
+    return total - (static_cast<float>(first.before + last->after) * scale);
 }
 
 std::vector<FontAtlas::Quad> FontAtlas::layout(std::string_view text, Vec2 origin, float scale) const {
     std::vector<Quad> quads;
     quads.reserve(text.size());
-    const auto imageWidth = static_cast<float>(m_image.width());
+
     float x = origin.x;
-    for (const char c : text) {
-        const auto& glyph = m_glyphs[static_cast<std::uint8_t>(c)];
+    while (!text.empty()) {
+        const auto& glyph = this->glyph(core::takeTextUnit(text, m_encoding));
         x += static_cast<float>(glyph.before) * scale;
         if (glyph.width > 0) {
+            const bool chinese = glyph.y > 0;
+            const auto& page = chinese ? chineseImage() : m_image;
+            const float imageWidth = static_cast<float>(page.width());
+            const float imageHeight = static_cast<float>(page.height());
+            const int height = chinese ? glyph.width : m_height;
+            const float inset = static_cast<float>(m_height - height) * scale * 0.5f;
             quads.push_back(
-                {.position = {x, origin.y},
-                 .size = {static_cast<float>(glyph.width) * scale, static_cast<float>(m_height) * scale},
-                 .uvMin = {static_cast<float>(glyph.x) / imageWidth, 0.0f},
-                 .uvMax = {static_cast<float>(glyph.x + glyph.width) / imageWidth, 1.0f}});
+                {.position = {x, origin.y + inset},
+                 .size = {static_cast<float>(glyph.width) * scale, static_cast<float>(height) * scale},
+                 .uvMin = {static_cast<float>(glyph.x) / imageWidth,
+                           static_cast<float>(glyph.y) / imageHeight},
+                 .uvMax = {static_cast<float>(glyph.x + (chinese ? glyph.sourceSize : glyph.width)) /
+                               imageWidth,
+                           static_cast<float>(glyph.y + (chinese ? glyph.sourceSize : m_height)) /
+                               imageHeight},
+                 .chinese = chinese});
         }
         x += static_cast<float>(glyph.width + glyph.after) * scale;
     }
@@ -91,6 +125,31 @@ std::vector<std::string_view> FontAtlas::wrap(std::string_view text, float width
     }
     while (!text.empty()) {
         std::size_t end = text.size();
+        if (m_encoding == core::TextEncoding::Gbk) {
+            // GBK has no spaces between Chinese words. Permit a break at
+            // each double-byte character, but keep ASCII words together.
+            std::size_t boundary = 0;
+            for (std::size_t at = 0; at < text.size();) {
+                const auto size = core::textUnitSize(text.substr(at), m_encoding);
+                if (size == 2 || text[at] == ' ') {
+                    boundary = at;
+                }
+                if (boundary > 0 && this->width(text.substr(0, at + size), scale) > width) {
+                    end = boundary;
+                    break;
+                }
+                at += size;
+                if (size == 2) {
+                    boundary = at;
+                }
+            }
+            lines.push_back(text.substr(0, end));
+            text.remove_prefix(end);
+            while (!text.empty() && text.front() == ' ') {
+                text.remove_prefix(1);
+            }
+            continue;
+        }
         if (this->width(text, scale) > width) {
             // The last space before the line runs out; a single long word stays whole.
             std::size_t fits = 0;

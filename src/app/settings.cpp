@@ -123,7 +123,17 @@ core::Result<Settings> readSettings(const IniFile& file, const IniFile& defaults
                 percent = target;
             }
         }
-        if (flag != nullptr) {
+        if (lower == "language") {
+            continue; // Legacy setting, not a key binding.
+        }
+        if (lower == "chinesefont") {
+            const auto font = lowered(value);
+            if (font.empty() || font == "n/a" || font == "auto") {
+                out.chineseFont = "auto";
+            } else {
+                out.chineseFont = font == "original" ? font : value;
+            }
+        } else if (flag != nullptr) {
             if (value != "0" && value != "1") {
                 return core::makeError("0 or 1 is required", where);
             }
@@ -166,6 +176,7 @@ void putDisplay(IniFile& file, const DisplaySettings& display) {
 }
 
 void putSettings(IniFile& file, const Settings& settings) {
+    file.set(kSettingsSection, "ChineseFont", settings.chineseFont);
     putDisplay(file, settings.display);
     file.set(kSettingsSection, kMusicVolume, std::to_string(settings.musicVolume));
     file.set(kSettingsSection, kSoundVolume, std::to_string(settings.soundVolume));

@@ -59,8 +59,8 @@ public:
     std::vector<std::string> takeSounds() { return std::exchange(m_sounds, {}); }
 
     // Typing a name: a click on a name box starts it with none (the exe's);
-    // text goes into the name (UTF-8, kept as the font's Windows-1252, up to
-    // 15 letters as a save keeps them), Backspace takes the last letter,
+    // UTF-8 input becomes game-encoded text, up to the save's 15-byte limit
+    // without splitting a character; Backspace takes the last character,
     // Enter gives it unless it is blank, Escape leaves the name as it was.
     // Whether a name is being typed.
     void type(std::string_view text);

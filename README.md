@@ -140,10 +140,36 @@ cmake --preset release && cmake --build --preset release
 ```
 
 Running and testing: [`CLAUDE.md`](CLAUDE.md) and [`docs/en/10-testing.md`](docs/en/10-testing.md).
+
 Plan: [`docs/en/09-roadmap.md`](docs/en/09-roadmap.md). The next milestones are HD textures and a
 new interface art set (M10), 3D models in place of sprites (M11), and an *enhanced* rules
 mode with Grandmaster and per-class mastery caps (M12). Documentation in Russian:
 [`docs/ru/`](docs/ru/).
+
+### Simplified Chinese game data
+
+mm6r detects the Simplified Chinese (GBK) edition from `GLOBAL.TXT` in
+`Data/icons.lod`, even if the original executable is missing.
+
+Choose the Chinese font in the `[mm6r]` section of `mm6.ini` and restart
+after changing it. For a build directory, use `mm6r.ini` beside the executable.
+
+- With no setting, a blank value, `n/a` or `auto`, the game tries the original
+  bitmaps first. If unavailable, Windows tries a Chinese TrueType font.
+  If neither is usable, startup stops with an error.
+  An explicit font choice requires that font.
+- `ChineseFont=original` reads the embedded bitmap fonts from the Simplified
+  Chinese `MM6.exe` in the game directory. Characters outside the original
+  GB2312 repertoire may appear as question marks.
+- On Windows, specify an installed Chinese font family, for example
+  `ChineseFont=FangSong` or `ChineseFont=Microsoft YaHei`. Use UTF-8 for names
+  written in Chinese.
+
+The remake's own UI uses `lang/zh-CN.json`. Keep that file with the other language
+files when copying a build. Game data and save names retain their original
+GBK bytes. Traditional Chinese (Big5) data is not supported by this setting.
+English-only spelling patches are not applied to Chinese spell descriptions;
+the original Chinese descriptions remain except for the remake's own overrides.
 
 ## Use of AI
 

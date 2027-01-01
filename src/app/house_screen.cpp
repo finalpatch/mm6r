@@ -54,7 +54,11 @@ void drawText(render::Canvas& canvas, const assets::FontAtlas& font, const rende
         std::vector<render::Canvas::Quad> quads;
         quads.reserve(glyphs.size());
         for (const auto& g : glyphs) {
-            quads.push_back({.position = g.position, .size = g.size, .uvMin = g.uvMin, .uvMax = g.uvMax});
+            quads.push_back({.position = g.position,
+                             .size = g.size,
+                             .uvMin = g.uvMin,
+                             .uvMax = g.uvMax,
+                             .chinese = g.chinese});
         }
         canvas.draw(texture, quads, colour);
     }

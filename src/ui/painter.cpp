@@ -577,8 +577,11 @@ void Painter::draw(render::Canvas& canvas, const std::vector<Placed>& placed, fl
                         std::vector<render::Canvas::Quad> quads;
                         quads.reserve(glyphs.size());
                         for (const auto& g : glyphs) {
-                            quads.push_back(
-                                {.position = g.position, .size = g.size, .uvMin = g.uvMin, .uvMax = g.uvMax});
+                            quads.push_back({.position = g.position,
+                                             .size = g.size,
+                                             .uvMin = g.uvMin,
+                                             .uvMax = g.uvMax,
+                                             .chinese = g.chinese});
                         }
                         canvas.draw(*m_fontTexture, quads, run.colour);
                         lineX += m_font->width(run.text, labelScale);
@@ -593,8 +596,11 @@ void Painter::draw(render::Canvas& canvas, const std::vector<Placed>& placed, fl
                 std::vector<render::Canvas::Quad> quads;
                 quads.reserve(glyphs.size());
                 for (const auto& g : glyphs) {
-                    quads.push_back(
-                        {.position = g.position, .size = g.size, .uvMin = g.uvMin, .uvMax = g.uvMax});
+                    quads.push_back({.position = g.position,
+                                     .size = g.size,
+                                     .uvMin = g.uvMin,
+                                     .uvMax = g.uvMax,
+                                     .chinese = g.chinese});
                 }
                 canvas.draw(*m_fontTexture, quads, run.colour);
                 x += m_font->width(run.text, labelScale);

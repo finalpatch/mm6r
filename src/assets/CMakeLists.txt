@@ -9,6 +9,7 @@ mm6r_add_module(assets
         asset_catalog.cpp
         cgltf.cpp
         font_atlas.cpp
+        chinese_font.cpp
         indoor_lighting.cpp
         indoor_mesh.cpp
         indoor_sprites.cpp
@@ -36,6 +37,10 @@ target_link_libraries(mm6r_assets PRIVATE libsmacker::libsmacker)
 
 # stb_image reads the PNG files of the images the game keeps.
 target_link_libraries(mm6r_assets PRIVATE stb::stb)
+
+if(WIN32)
+    target_link_libraries(mm6r_assets PRIVATE gdi32)
+endif()
 
 # cgltf reads the models of the art pack (model.cpp).
 target_link_libraries(mm6r_assets PRIVATE cgltf::cgltf)

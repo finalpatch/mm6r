@@ -1,0 +1,141 @@
+{
+  "item": {
+    "charges": "剩余次数"
+  },
+  "profession": {
+    "15": "武器教练",
+    "20": "商贩",
+    "21": "商人",
+    "43": "吹笛手"
+  },
+  "character": {
+    "giveAll": "全部交给%s",
+    "identifiedAll": "鉴定成功：%d，失败：%d",
+    "identifyAll": "全部鉴定",
+    "notAvailable": "不适用",
+    "pack": "整理物品",
+    "raiseLacks": "还需%s点技能点才能提升",
+    "raiseSkill": "花费%s点技能点提升",
+    "repairAll": "全部修理",
+    "repairedAll": "修理成功：%d，失败：%d"
+  },
+  "spellbook": {
+    "selectAttack": "选中一个伤害法术，然后点击此处将其设为攻击法术",
+    "setAttack": "将%s设为攻击法术",
+    "removeAttack": "点击此处取消攻击法术",
+    "notAttack": "只有伤害法术才能设为攻击法术"
+  },
+  "chest": {"takeAll": "全部拿取", "takeGold": "拿取全部金币"},
+  "house": {
+    "back": "返回",
+    "buys": "收购%s",
+    "healAll": "治疗全队",
+    "identifyAll": "全部鉴定（%s）",
+    "repairAll": "全部修理（%s）",
+    "trainOnce": "花费%s金币，让全队训练提升1级",
+    "trainOnceFor": "全队训练%s天，提升1级，花费%s金币",
+    "trainFor": "训练%s天，提升至%s级，花费%s金币",
+    "trainedTo": "%s已通过训练提升至%s级。",
+    "trainTook": "训练耗时%s天%s小时。",
+    "trainTookNoTime": "训练未消耗时间。",
+    "sellAll": "全部出售（%s）",
+    "bookKnown": "%s已经掌握此法术。",
+    "bookLearnable": "%s可以学习此法术。",
+    "bookNeedsSkill": "%s必须先学会对应的魔法技能。",
+    "bookNever": "%s无法学习此法术。"
+  },
+  "map": {"cleared": "%s（已清理）"},
+  "spells": {
+    "50": {
+      "description": "与至高力量订下契约：若全队倒下，便会被送回冒险开始的地方并复活。至高力量会收取队伍随身携带的部分金币，但不向大师收费。持续时间为灵魂魔法每点技能1小时。",
+      "normal": "复活时每人恢复1点生命值，并保留四分之一的金币。",
+      "expert": "复活时恢复一半生命值，并保留一半金币。",
+      "master": "复活时恢复全部生命值，并保留全部金币。"
+    },
+    "66": {
+      "description": "心念所及，何必亲自走近？隔空操纵开关、拾取物品、打开门扉。站得越远，就越不必担心那些危险的陷阱。",
+      "normal": "中等距离",
+      "expert": "更远距离",
+      "master": "距离不限"
+    },
+    "99": {
+      "description": "让世界暂时陷入无边黑暗。当光明重现，所有视野内的敌人都会受伤，幸存者还可能受到各不相同的诅咒。造成50点伤害，黑暗魔法每点技能额外造成1至50点伤害。只能在夜间的室外施放。"
+    }
+  },
+  "settings": {
+    "tab": {"video": "画面", "audio": "声音", "controls": "操作", "enhanced": "增强功能"},
+    "fullscreen": "全屏",
+    "frameRate": "帧率",
+    "showOutline": "显示目标轮廓",
+    "skipIntro": "跳过开场动画",
+    "useSystemCursor": "使用系统光标",
+    "musicMissing": "未找到音乐：请将游戏音乐（2.mp3至16.mp3）放入游戏的Music文件夹",
+    "preset": {"modern": "现代", "classic": "经典", "own": "自定义"},
+    "presetTitle": "按键方案",
+    "keysHint": "点击按键后按下新按键。按Esc清除绑定。",
+    "back": "返回",
+    "save": "保存",
+    "pressKey": "请按下按键",
+    "mouseSpeed": "鼠标速度",
+    "invertMouse": "反转鼠标",
+    "alwaysRun": "始终奔跑",
+    "jumpFlies": "空中跳跃时向上飞行",
+    "enhancedNone": "游戏增强功能将在此提供。",
+    "command": {
+      "modifiersPage": "属性修正",
+      "forward": "前进", "back": "后退", "strafeLeft": "向左平移", "strafeRight": "向右平移",
+      "turnLeft": "向左转", "turnRight": "向右转", "jump": "跳跃", "flyUp": "向上飞行",
+      "flyDown": "向下飞行", "land": "降落", "walk": "切换行走或奔跑", "strafeHold": "按住：平移",
+      "runHold": "按住：行走或奔跑", "freeLook": "自由视角",
+      "trigger": "与前方目标互动", "yell": "喊叫",
+      "lookUp": "向上看", "lookDown": "向下看", "centerView": "视角回正",
+      "attack": "攻击", "castCombat": "施放快捷法术", "castNonCombat": "非战斗法术",
+      "castAtClick": "按住：点击施法",
+      "nextCharacter": "下一名角色", "statsPage": "属性", "skillsPage": "技能",
+      "inventoryPage": "物品", "awardsPage": "荣誉", "questBook": "任务", "notesBook": "笔记",
+      "mapBook": "地图", "calendarBook": "日历", "reference": "快速查看", "spellbook": "魔法书",
+      "rest": "休息", "turnBased": "回合制模式", "passTurn": "跳过回合",
+      "fullscreen": "全屏", "frameRate": "帧率", "spot": "记录当前位置",
+      "quickSave": "快速存档", "quickLoad": "快速读档", "takeAll": "宝箱：全部拿取",
+      "takeGold": "宝箱：拿取金币", "zoomIn": "放大地图", "zoomOut": "缩小地图",
+      "hireling1": "第一名雇员", "hireling2": "第二名雇员",
+      "character1": "第一名角色", "character2": "第二名角色",
+      "character3": "第三名角色", "character4": "第四名角色"
+    }
+  },
+  "spot": {"noted": "已记录当前位置"},
+  "modifiers": {
+    "age": "年龄", "base": "基础值", "because": "%s（%s）", "button": "属性修正",
+    "bonus": "临时加成", "class": "等级 %s × 每级 %s", "damage": "%s伤害",
+    "hirelings": "雇员", "least": "提升至最低值", "magic": "%s（魔法）",
+    "page": "属性修正详情", "skill": "%s（技能）", "skillPoints": "%s %s%s × 每级 %s",
+    "skillTimes": "%s %s%s", "statisticChange": "%s %s %s：效果 %s",
+    "statisticChangePoints": "%s %s %s：效果 %s × 每级 %s",
+    "statisticEffect": "%s %s：效果（%s）",
+    "statisticPoints": "%s %s：效果（%s）%s × 每级 %s",
+    "range": "%s-%s", "rangeUp": "%s+", "resistance": "%s抗性",
+    "power": {
+      "drain": "消耗生命值", "drains": "按造成的伤害恢复生命值",
+      "explodes": "箭矢爆炸", "force": "增强击退效果", "mana": "恢复魔法值",
+      "recovery": "恢复速度提高百分之%s", "regeneration": "恢复生命值",
+      "slays": "对特定怪物造成 %s 倍伤害", "swift": "攻击恢复时间减少 %s"
+    },
+    "temporary": "临时", "to": "%s 至 %s"
+  },
+  "crash": {
+    "title": "mm6r 已停止运行",
+    "saved": "mm6r 因错误停止运行。错误报告已保存至：\n\n%s\n\n请前往 https://github.com/vvv104/mm6r/issues 提交问题，并附上报告。",
+    "unsaved": "mm6r 因错误停止运行。无法保存错误报告。请按 Ctrl+C 复制以下报告，前往 https://github.com/vvv104/mm6r/issues 提交问题并附上报告。\n\n%s"
+  },
+  "ui": {
+    "notSaved": "无法保存游戏", "notYet": "尚未实现", "saved": "游戏已保存",
+    "notLoaded": "无法读取存档",
+    "start": {
+      "title": "mm6r",
+      "choose": "mm6r 需要使用您安装的原版游戏文件。请选择包含“data”文件夹的游戏安装目录。",
+      "folder": "游戏安装目录",
+      "noDialog": "系统无法显示文件夹选择窗口。请在启动时指定游戏目录，例如 mm6r /path/to/the/game",
+      "notTheGame": "所选目录中找不到 data/icons.lod。请选择其他游戏安装目录。"
+    }
+  }
+}

@@ -53,7 +53,11 @@ StandardBonusTable StandardBonusTable::parse(const TabTable& table) {
     constexpr auto kFirstGroup = static_cast<std::size_t>(BonusGroup::Armor);
     constexpr std::size_t kWearableGroups = kBonusGroups - kFirstGroup;
     StandardBonusTable out;
-    const auto header = findRow(table, 0, "Bonus Stat");
+    // The Chinese tables translate the first two headings but retain the equipment columns.
+    auto header = findRow(table, 2, "Arm");
+    if (header == table.rowCount()) {
+        header = findRow(table, 0, "Bonus Stat");
+    }
     for (std::size_t r = header + 1; r < table.rowCount(); ++r) {
         const auto statistic = trimmed(table.cell(r, 0));
         if (statistic.empty()) {
@@ -87,16 +91,25 @@ SpecialBonusTable SpecialBonusTable::parse(const TabTable& table) {
     constexpr std::size_t kValueColumn = 2 + kBonusGroups;
     constexpr std::size_t kLevelColumn = kValueColumn + 1;
     SpecialBonusTable out;
-    const auto header = findRow(table, 0, "Bonus Stat");
+    auto header = findRow(table, 2, "W1");
+    if (header == table.rowCount()) {
+        header = findRow(table, 0, "Bonus Stat");
+    }
     for (std::size_t r = header + 1; r < table.rowCount(); ++r) {
         // "A= 3 to 4": the treasure levels of the bonuses of level A.
         const auto first = trimmed(table.cell(r, 0));
         if (first.size() > 2 && first[0] >= 'A' && first[0] <= 'D' && first[1] == '=') {
-            const auto to = first.find(" to ");
+            // English "A= 3 to 4", Chinese "A= 3 - 4" or "D= 5- 6".
+            std::string_view separator = " to ";
+            auto to = first.find(separator);
+            if (to == std::string_view::npos) {
+                separator = "-";
+                to = first.find(separator);
+            }
             if (to != std::string_view::npos) {
                 out.levels[static_cast<std::size_t>(first[0] - 'A')] = {
                     .minimum = cellNumber(first.substr(2, to - 2)).value_or(0),
-                    .maximum = cellNumber(first.substr(to + 4)).value_or(0)};
+                    .maximum = cellNumber(first.substr(to + separator.size())).value_or(0)};
             }
             continue;
         }

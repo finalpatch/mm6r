@@ -7,6 +7,7 @@
 #include <charconv>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -139,6 +140,10 @@ Result<LodMapSource> LodMapSource::open(const std::filesystem::path& gameDir) {
         return items.error();
     }
     things.items = data::ItemTable::parse(items.value());
+    auto globalText = data::NumberedText::parse(text.value());
+    // Chinese Class.txt retains English names. GLOBAL.TXT 253-270 lists the
+    // localized names in the same order, before the skills starting at 271.
+    const bool chinese = data::isChineseEdition(globalText);
     const auto classes = tableFile(icons.value(), "class.txt");
     if (!classes) {
         return classes.error();
@@ -146,7 +151,8 @@ Result<LodMapSource> LodMapSource::open(const std::filesystem::path& gameDir) {
     // Below its header, a class a row: its name and its description.
     for (std::size_t r = 1; r < classes.value().rowCount(); ++r) {
         if (const auto name = classes.value().cell(r, 0); !name.empty()) {
-            things.classNames.emplace_back(name);
+            const auto localized = chinese && r <= 18 ? globalText.at(253 + r - 1) : std::string_view{};
+            things.classNames.emplace_back(localized.empty() ? name : localized);
             things.classDescriptions.emplace_back(classes.value().cell(r, 1));
         }
     }
@@ -260,7 +266,7 @@ Result<LodMapSource> LodMapSource::open(const std::filesystem::path& gameDir) {
     things.spells = data::SpellTable::parse(spells.value());
     return LodMapSource(std::move(games).value(), std::move(icons).value(), std::move(tiles).value(),
                         std::move(decorations).value(), data::HouseTable::parse(houses.value()),
-                        data::NumberedText::parse(text.value()), std::move(people), std::move(things));
+                        std::move(globalText), std::move(people), std::move(things));
 }
 
 const ItemBonusTables& MapSource::itemBonuses() const noexcept {

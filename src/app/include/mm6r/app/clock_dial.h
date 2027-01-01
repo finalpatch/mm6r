@@ -53,7 +53,8 @@ private:
     core::Image m_hourHand;             // its silhouette (ui/images/clock_hand_hour.png)
     core::Image m_minuteHand;           // its silhouette (ui/images/clock_hand_minute.png)
     std::optional<data::Font> m_script; // Book2.FNT
-    core::Image m_engraving;            // TIME_BG
+    std::optional<assets::FontAtlas> m_scriptAtlas;
+    core::Image m_engraving;                                        // TIME_BG
     std::map<std::string, render::Texture, std::less<>> m_textures; // by what they are and their size
     Vec2 m_centre{0.0f};
     float m_radius = 0.0f;

@@ -79,6 +79,9 @@ ClockDial::ClockDial(const assets::AssetCatalog& catalog, std::vector<ui::ClockS
     }
     if (auto font = catalog.font("book2.fnt")) {
         m_script = std::move(font).value();
+        if (core::textEncoding() == core::TextEncoding::Gbk) {
+            m_scriptAtlas = assets::FontAtlas::build(*m_script, assets::FontAtlas::Face::BookTitle);
+        }
     }
     if (auto engraving = catalog.icon("TIME_BG")) {
         m_engraving = std::move(engraving).value();
@@ -115,9 +118,10 @@ const render::Texture* ClockDial::text(const std::string& text, float height, bo
             std::erase_if(m_textures, isText);
         }
         found = m_textures
-                    .emplace(key, render::Texture(
-                                      ui::scriptText(*m_script, text, height, night ? kNightInk : kInk, true),
-                                      render::Texture::Filter::Linear))
+                    .emplace(key,
+                             render::Texture(ui::scriptText(*m_script, text, height, night ? kNightInk : kInk,
+                                                            true, m_scriptAtlas ? &*m_scriptAtlas : nullptr),
+                                             render::Texture::Filter::Linear))
                     .first;
     }
     return &found->second;
@@ -164,7 +168,8 @@ void ClockDial::draw(render::Canvas& canvas, const Reading& reading, Vec2 centre
     const float dateHeight = faceRadius * 0.24f; // bold, larger than the hours
     for (const auto& [words, at] : std::array<std::pair<std::string, Vec2>, 3>{
              {{std::to_string(reading.day), Vec2(-faceRadius * 0.39f, faceRadius * 0.14f)},
-              {reading.month.substr(0, 3), Vec2(faceRadius * 0.37f, faceRadius * 0.14f)},
+              {(m_scriptAtlas ? reading.month : reading.month.substr(0, 3)),
+               Vec2(faceRadius * 0.37f, faceRadius * 0.14f)},
               {std::to_string(reading.year), Vec2(0.0f, faceRadius * 0.44f)}}}) {
         if (const auto* written = text(words, dateHeight, night)) {
             quad(*written, centre + at, Vec2(written->size()));

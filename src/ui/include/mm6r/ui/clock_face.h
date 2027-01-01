@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mm6r/assets/font_atlas.h"
 #include "mm6r/core/image.h"
 #include "mm6r/core/result.h"
 #include "mm6r/core/types.h"
@@ -49,7 +50,8 @@ struct ClockStroke {
 // `text` written in `font`, `height` pixels tall, in `ink`; its shadow left
 // out; `bold`: its strokes a pixel of the font thicker.
 [[nodiscard]] core::Image scriptText(const data::Font& font, std::string_view text, float height,
-                                     core::Rgba8 ink, bool bold = false);
+                                     core::Rgba8 ink, bool bold = false,
+                                     const assets::FontAtlas* atlas = nullptr);
 
 // The cover of a hand over a square `size` pixels across, pointing to
 // twelve from the middle, `length` pixels long, for render::Canvas::lacquer,

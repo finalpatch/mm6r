@@ -1,5 +1,6 @@
 #include "mm6r/render/canvas.h"
 
+#include "mm6r/assets/font_atlas.h"
 #include "mm6r/shaders/dome.h"
 #include "mm6r/shaders/gem.h"
 #include "mm6r/shaders/imgui.h"
@@ -10,8 +11,10 @@
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <stdexcept>
 
 #include "draw_series.h"
 #include "shader_program.h"
@@ -65,6 +68,8 @@ struct Canvas::State {
     bgfx::UniformHandle lacquerPose = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle lacquerShape = BGFX_INVALID_HANDLE;
     bgfx::VertexLayout layout;
+    bgfx::ProgramHandle chineseProgram = BGFX_INVALID_HANDLE;
+    bgfx::TextureHandle chineseTexture = BGFX_INVALID_HANDLE;
     Texture white; // 1x1, for fills
     IVec2 size{};  // of the frame this layer covers
 };
@@ -157,6 +162,12 @@ Canvas::~Canvas() {
     bgfx::destroy(m_state->domeProgram);
     bgfx::destroy(m_state->tubeProgram);
     bgfx::destroy(m_state->gemProgram);
+    if (bgfx::isValid(m_state->chineseTexture)) {
+        bgfx::destroy(m_state->chineseTexture);
+    }
+    if (bgfx::isValid(m_state->chineseProgram)) {
+        bgfx::destroy(m_state->chineseProgram);
+    }
     bgfx::destroy(m_state->program);
 }
 
@@ -208,6 +219,46 @@ bool fillQuads(const bgfx::VertexLayout& layout, std::span<const Canvas::Quad> q
     return true;
 }
 
+// The original bitmaps use point sampling like the Latin fonts. Only system fonts need mipmaps.
+bgfx::TextureHandle uploadChinese() {
+    const auto& image = assets::FontAtlas::chineseImage();
+    const bool mipmaps = !assets::FontAtlas::usesOriginalChinese();
+    const auto width = static_cast<u16>(image.width());
+    const auto height = static_cast<u16>(image.height());
+    bgfx::TextureInfo info{};
+    bgfx::calcTextureSize(info, width, height, 1, false, mipmaps, 1, bgfx::TextureFormat::R8);
+    auto* memory = bgfx::alloc(info.storageSize);
+    auto* source = memory->data;
+    for (std::size_t i = 0; i < image.pixels().size(); ++i) {
+        source[i] = image.pixels()[i].a;
+    }
+    u32 w = width;
+    u32 h = height;
+    while (mipmaps && (w > 1 || h > 1)) {
+        auto* next = source + w * h;
+        const u32 nw = std::max(1U, w / 2);
+        const u32 nh = std::max(1U, h / 2);
+        for (u32 y = 0; y < nh; ++y) {
+            const auto* top = source + 2 * y * w;
+            const auto* bottom = h > 1 ? top + w : top;
+            for (u32 x = 0; x < nw; ++x) {
+                const auto left = 2 * x;
+                const auto right = w > 1 ? left + 1 : left;
+                next[y * nw + x] =
+                    static_cast<u8>((top[left] + top[right] + bottom[left] + bottom[right] + 2) / 4);
+            }
+        }
+        source = next;
+        w = nw;
+        h = nh;
+    }
+    u64 flags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
+    if (!mipmaps) {
+        flags |= BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT;
+    }
+    return bgfx::createTexture2D(width, height, mipmaps, 1, bgfx::TextureFormat::R8, flags, memory);
+}
+
 } // namespace
 
 void Canvas::draw(const Texture& texture, std::span<const Quad> quads, u32 rgba) {
@@ -222,11 +273,29 @@ void Canvas::draw(const Texture& texture, std::span<const Quad> quads, u32 rgba)
     // No alpha into the window (Renderer's scene copy says why).
     constexpr u64 kState = BGFX_STATE_WRITE_RGB | BGFX_STATE_MSAA |
                            BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
-    bgfx::setState(kState);
-    bgfx::setTexture(0, m_state->sampler, bgfx::TextureHandle{texture.handle()});
-    bgfx::setVertexBuffer(0, &vertices);
-    bgfx::setIndexBuffer(&indices);
-    render::submit(kCanvasView, m_state->program);
+    // Keep mixed-script glyphs in draw order while sharing one vertex buffer.
+    for (std::size_t begin = 0; begin < quads.size();) {
+        const bool chinese = quads[begin].chinese;
+        auto end = begin + 1;
+        while (end < quads.size() && quads[end].chinese == chinese) {
+            ++end;
+        }
+        if (chinese && !bgfx::isValid(m_state->chineseProgram)) {
+            auto program = loadProgram(shaders::kShader_vs_imgui, shaders::kShader_fs_chinese);
+            if (!program) {
+                throw std::runtime_error(program.error().message);
+            }
+            m_state->chineseProgram = program.value();
+            m_state->chineseTexture = uploadChinese();
+        }
+        bgfx::setState(kState);
+        bgfx::setTexture(0, m_state->sampler,
+                         chinese ? m_state->chineseTexture : bgfx::TextureHandle{texture.handle()});
+        bgfx::setVertexBuffer(0, &vertices);
+        bgfx::setIndexBuffer(&indices, static_cast<u32>(begin * 6), static_cast<u32>((end - begin) * 6));
+        render::submit(kCanvasView, chinese ? m_state->chineseProgram : m_state->program);
+        begin = end;
+    }
 }
 
 void Canvas::fill(Vec2 position, Vec2 size, u32 rgba) {

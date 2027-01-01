@@ -128,7 +128,8 @@ ItemCard itemCard(const rules::CharacterItem& item, const data::Item& kind, std:
                                 bonuses->bonuses[index(item.special, bonuses->bonuses.size())].description));
             }
         } else if (item.charges != 0) {
-            card.lines.push_back(std::format("{}: {}", text(kChargesText), item.charges));
+            const auto& label = texts.chargesLabel.empty() ? text(kChargesText) : texts.chargesLabel;
+            card.lines.push_back(std::format("{}: {}", label, item.charges));
         }
     }
     card.notes = kind.notes;

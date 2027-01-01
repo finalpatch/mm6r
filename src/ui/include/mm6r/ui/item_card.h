@@ -34,6 +34,7 @@ struct ItemCardTexts {
     const data::NumberedText* global = nullptr; // GLOBAL.TXT
     const data::StandardBonusTable* standard = nullptr;
     const data::SpecialBonusTable* special = nullptr;
+    std::string chargesLabel{};
 };
 
 // The card of `item` of `kind`, named `title` (its full name when identified,

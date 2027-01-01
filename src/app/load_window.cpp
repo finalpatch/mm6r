@@ -1,6 +1,7 @@
 #include "mm6r/app/load_window.h"
 
 #include "mm6r/app/typed_text.h"
+#include "mm6r/core/text_encoding.h"
 #include "mm6r/data/lod_archive.h"
 #include "mm6r/data/party_save.h"
 #include "mm6r/data/pcx.h"
@@ -101,7 +102,11 @@ void write(render::Canvas& canvas, const assets::FontAtlas& font, const render::
     std::vector<render::Canvas::Quad> quads;
     quads.reserve(glyphs.size());
     for (const auto& g : glyphs) {
-        quads.push_back({.position = g.position, .size = g.size, .uvMin = g.uvMin, .uvMax = g.uvMax});
+        quads.push_back({.position = g.position,
+                         .size = g.size,
+                         .uvMin = g.uvMin,
+                         .uvMax = g.uvMax,
+                         .chinese = g.chinese});
     }
     canvas.draw(texture, quads, ink);
 }
@@ -295,7 +300,7 @@ LoadWindow::Action LoadWindow::typed(const platform::Event& event) {
     } else if (event.key == platform::Key::Enter) {
         return named() ? Action::Save : Action::None;
     } else if (event.key == platform::Key::Backspace && !m_typed->empty()) {
-        m_typed->pop_back();
+        core::eraseLastTextUnit(*m_typed);
     }
     return Action::None;
 }
@@ -415,7 +420,7 @@ void LoadWindow::draw(render::Canvas& canvas, IVec2 viewport, const std::string&
     const float textScale = std::max(1.0f, std::floor(m_scale));
     const auto clipped = [&](std::string text) {
         while (!text.empty() && font.width(text, 1.0f) > kRowWidth) {
-            text.pop_back();
+            core::eraseLastTextUnit(text);
         }
         return text;
     };
@@ -429,7 +434,7 @@ void LoadWindow::draw(render::Canvas& canvas, IVec2 viewport, const std::string&
         if (m_typed && std::cmp_equal(index, m_list.selected())) {
             auto end = *m_typed;
             while (font.width(end, 1.0f) > kTypedWidth) {
-                end.erase(0, 1);
+                end.erase(0, core::textUnitSize(end, core::textEncoding()));
             }
             if (m_seconds - std::floor(m_seconds) > 0.5) {
                 end += kCursor;

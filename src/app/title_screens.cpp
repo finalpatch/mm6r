@@ -272,7 +272,8 @@ void TitleScreens::drawStory(render::Canvas& canvas) const {
                 quads.push_back({.position = m_origin + ((window + Vec2(glyph.position.x, from)) * m_scale),
                                  .size = Vec2(glyph.size.x, to - from) * m_scale,
                                  .uvMin = {glyph.uvMin.x, glyph.uvMin.y + ((from - glyph.position.y) * v)},
-                                 .uvMax = {glyph.uvMax.x, glyph.uvMin.y + ((to - glyph.position.y) * v)}});
+                                 .uvMax = {glyph.uvMax.x, glyph.uvMin.y + ((to - glyph.position.y) * v)},
+                                 .chinese = glyph.chinese});
             }
         }
         canvas.draw(m_fontTexture, quads, rgba);

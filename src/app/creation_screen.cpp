@@ -2,6 +2,7 @@
 
 #include "mm6r/app/typed_text.h"
 #include "mm6r/assets/indoor_sprites.h"
+#include "mm6r/core/text_encoding.h"
 
 #include <algorithm>
 #include <charconv>
@@ -69,7 +70,7 @@ CreationScreen::CreationScreen(const assets::AssetCatalog& catalog, const data::
                                std::vector<std::string> classNames)
     : m_catalog(&catalog), m_font(assets::FontAtlas::build(font)),
       m_fontTexture(m_font.image(), render::Texture::Filter::Point),
-      m_titleFont(assets::FontAtlas::build(title)),
+      m_titleFont(assets::FontAtlas::build(title, assets::FontAtlas::Face::Heading)),
       m_titleTexture(m_titleFont.image(), render::Texture::Filter::Point), m_layout(std::move(layout)),
       m_painter(catalog, m_font, m_fontTexture), m_rules(&rules), m_creation(creation), m_global(&global),
       m_classNames(std::move(classNames)), m_party(rules, creation, defaultNames(creation, global)) {}
@@ -130,7 +131,11 @@ void CreationScreen::draw(render::Canvas& canvas, IVec2 viewport) {
     const float x = std::floor((kFrame.x - width) / 2.0f) + 1.0f;
     std::vector<render::Canvas::Quad> quads;
     for (const auto& g : m_titleFont.layout(title, position + Vec2(x * scale, 0.0f), scale)) {
-        quads.push_back({.position = g.position, .size = g.size, .uvMin = g.uvMin, .uvMax = g.uvMax});
+        quads.push_back({.position = g.position,
+                         .size = g.size,
+                         .uvMin = g.uvMin,
+                         .uvMax = g.uvMax,
+                         .chinese = g.chinese});
     }
     canvas.draw(m_titleTexture, quads);
     // The sky goes past the sides of the frame.
@@ -175,7 +180,7 @@ void CreationScreen::key(platform::Key key) {
     if (m_typing) {
         if (key == Key::Backspace) {
             if (!m_typed.empty()) {
-                m_typed.pop_back();
+                core::eraseLastTextUnit(m_typed);
             }
         } else if (key == Key::Enter || key == Key::Escape) {
             endTyping(key == Key::Enter);

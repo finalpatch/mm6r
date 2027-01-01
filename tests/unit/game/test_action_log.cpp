@@ -81,6 +81,12 @@ TEST_CASE("a name in the game's own bytes (an umlaut) is written, as UTF-8") {
     CHECK(mm6r::game::writeActionLog(mm6r::game::readActionLog(text)) == text);
 }
 
+TEST_CASE("Writing an action log with a GBK character name does not throw") {
+    const std::vector<ActionEntry> entries{
+        {.action = Action::CharacterCreated, .params = {{"name", std::string("\xD6\xD0\xCE\xC4")}}}};
+    CHECK_NOTHROW(static_cast<void>(mm6r::game::writeActionLog(entries)));
+}
+
 TEST_CASE("hostTime gives the date and the time of the computer") {
     const auto now = mm6r::game::hostTime();
     REQUIRE(now.size() == 19);

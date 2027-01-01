@@ -1,5 +1,7 @@
 #include "mm6r/ui/strings.h"
 
+#include "mm6r/core/text_encoding.h"
+
 #include <nlohmann/json.hpp>
 
 #include <format>
@@ -18,7 +20,15 @@ Result<void> collect(const nlohmann::json& object, const std::string& prefix, st
     for (const auto& [key, value] : object.items()) {
         const auto name = prefix.empty() ? key : std::format("{}.{}", prefix, key);
         if (value.is_string()) {
-            out.emplace(name, value.get<std::string>());
+            auto text = value.get<std::string>();
+            if (core::textEncoding() == core::TextEncoding::Gbk) {
+                auto encoded = core::encodeGameText(text);
+                if (!encoded) {
+                    return makeError(encoded.error().message, std::format("{}: {}", source, name));
+                }
+                text = std::move(encoded).value();
+            }
+            out.emplace(name, std::move(text));
         } else if (value.is_object()) {
             if (auto nested = collect(value, name, source, out); !nested) {
                 return nested;

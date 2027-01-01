@@ -1,5 +1,7 @@
 #include "mm6r/ui/coloured_text.h"
 
+#include "mm6r/core/text_encoding.h"
+
 #include <format>
 
 namespace mm6r::ui {
@@ -30,6 +32,7 @@ std::vector<std::vector<ColouredRun>> wrapRuns(const std::vector<ColouredRun>& r
     struct Word {
         std::vector<ColouredRun> pieces;
         u32 space = 0;
+        bool separated = false;
         [[nodiscard]] std::string plain() const {
             std::string text;
             for (const auto& piece : pieces) {
@@ -39,26 +42,35 @@ std::vector<std::vector<ColouredRun>> wrapRuns(const std::vector<ColouredRun>& r
         }
     };
     std::vector<Word> words;
-    bool spaced = true;
+    bool newWord = true;
+    bool separated = false;
+    bool previousChinese = false;
+    u32 spaceColour = 0;
     for (const auto& run : runs) {
-        for (const char c : run.text) {
-            if (c == ' ') {
-                spaced = true;
-                if (!words.empty()) {
-                    words.back().space = run.colour; // taken by the next word below
-                }
+        std::string_view remaining = run.text;
+        while (!remaining.empty()) {
+            const auto size = core::textUnitSize(remaining, core::textEncoding());
+            const auto unit = remaining.substr(0, size);
+            remaining.remove_prefix(size);
+            if (unit == " ") {
+                newWord = true;
+                separated = true;
+                spaceColour = run.colour;
                 continue;
             }
-            if (spaced) {
-                words.push_back({.pieces = {}, .space = words.empty() ? run.colour : words.back().space});
-                spaced = false;
+            const bool chinese = size == 2;
+            if (newWord || chinese || previousChinese) {
+                words.push_back({.pieces = {}, .space = spaceColour, .separated = separated});
             }
             auto& pieces = words.back().pieces;
             if (pieces.empty() || pieces.back().colour != run.colour) {
-                pieces.push_back({.text = std::string(1, c), .colour = run.colour});
+                pieces.push_back({.text = std::string(unit), .colour = run.colour});
             } else {
-                pieces.back().text += c;
+                pieces.back().text += unit;
             }
+            newWord = false;
+            separated = false;
+            previousChinese = chinese;
         }
     }
     std::vector<std::vector<ColouredRun>> lines;
@@ -73,13 +85,16 @@ std::vector<std::vector<ColouredRun>> wrapRuns(const std::vector<ColouredRun>& r
     for (const auto& word : words) {
         const auto text = word.plain();
         std::string longer = plain;
-        longer.append(" ").append(text);
+        if (!plain.empty() && word.separated) {
+            longer += " ";
+        }
+        longer += text;
         if (lines.empty() || (!plain.empty() && measure(longer) > width)) {
             lines.emplace_back();
             plain.clear();
         }
         auto& line = lines.back();
-        if (!plain.empty()) {
+        if (!plain.empty() && word.separated) {
             add(line, " ", word.space);
             plain += " ";
         }

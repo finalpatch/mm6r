@@ -4,10 +4,14 @@
 #include "mm6r/core/result.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string_view>
 
 namespace mm6r::data {
+
+// Borrow a numbered FNT resource from the Chinese edition, or an empty span.
+[[nodiscard]] std::span<const std::byte> exeFont(std::span<const std::byte> exe, std::uint32_t id);
 
 // A cursor of the game's program, as Windows keeps it among its resources.
 struct ExeCursor {

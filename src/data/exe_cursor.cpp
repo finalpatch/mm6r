@@ -63,8 +63,10 @@ public:
     // The data of the resource of `type` named `name` or numbered `id`, its
     // first language.
     std::optional<std::span<const std::byte>> find(std::uint32_t type, std::string_view name,
-                                                   std::uint32_t id) const {
-        const auto byType = entry(0, [type](std::uint32_t key) { return key == type; });
+                                                   std::uint32_t id, std::string_view typeName = {}) const {
+        const auto byType = entry(0, [this, type, typeName](std::uint32_t key) {
+            return typeName.empty() ? key == type : (key & kHighBit) != 0 && named(key & ~kHighBit, typeName);
+        });
         if (!byType || (*byType & kHighBit) == 0) {
             return std::nullopt;
         }
@@ -224,6 +226,14 @@ core::Result<ExeCursor> readExeCursor(std::span<const std::byte> exe, std::strin
         }
     }
     return out;
+}
+
+std::span<const std::byte> exeFont(std::span<const std::byte> exe, std::uint32_t id) {
+    Resources resources(exe);
+    if (resources.open()) {
+        return resources.find(0, {}, id, "FNT").value_or(std::span<const std::byte>{});
+    }
+    return {};
 }
 
 } // namespace mm6r::data

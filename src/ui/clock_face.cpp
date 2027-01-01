@@ -187,28 +187,50 @@ void tint(core::Rgba8& pixel, core::Rgba8 ink, float share) {
 } // namespace
 
 core::Image scriptText(const data::Font& font, std::string_view text, float height, core::Rgba8 ink,
-                       bool bold) {
+                       bool bold, const assets::FontAtlas* atlas) {
     // The line at the font's own size, ink or not.
-    const int lineWidth = std::max(1, font.width(text));
+    const int lineWidth = std::max(1, atlas ? static_cast<int>(atlas->width(text, 1.0f)) : font.width(text));
     const int lineHeight = std::max(1, font.height());
     std::vector<u8> line(static_cast<std::size_t>(lineWidth) * static_cast<std::size_t>(lineHeight), 0);
-    int x = 0;
-    for (const char c : text) {
-        const auto glyph = font.glyph(static_cast<std::uint8_t>(c));
-        x += glyph.before;
-        for (int gy = 0; gy < lineHeight; ++gy) {
-            for (int gx = 0; gx < glyph.width; ++gx) {
-                const int lx = x + gx;
-                const auto v =
-                    glyph.pixels[(static_cast<std::size_t>(gy) * static_cast<std::size_t>(glyph.width)) +
-                                 static_cast<std::size_t>(gx)];
-                if (lx >= 0 && lx < lineWidth && v == data::Font::kInk) {
-                    line[(static_cast<std::size_t>(gy) * static_cast<std::size_t>(lineWidth)) +
-                         static_cast<std::size_t>(lx)] = 1;
+    if (atlas) {
+
+        for (const auto& quad : atlas->layout(text, {0.0f, 0.0f}, 1.0f)) {
+            const auto& image = quad.chinese ? assets::FontAtlas::chineseImage() : atlas->image();
+            const auto sx = static_cast<u32>(std::lround(quad.uvMin.x * image.width()));
+            const auto sy = static_cast<u32>(std::lround(quad.uvMin.y * image.height()));
+            const int cell = static_cast<int>(std::lround((quad.uvMax.x - quad.uvMin.x) * image.width()));
+            for (int gy = 0; gy < lineHeight; ++gy) {
+                for (int gx = 0; gx < static_cast<int>(quad.size.x); ++gx) {
+                    const int lx = static_cast<int>(quad.position.x) + gx;
+                    const auto pixel = image.at(
+                        sx + static_cast<u32>(quad.chinese ? gx * cell / static_cast<int>(quad.size.x) : gx),
+                        sy + static_cast<u32>(quad.chinese ? gy * cell / lineHeight : gy));
+                    if (lx >= 0 && lx < lineWidth && pixel.r > 0 && pixel.a >= 64) {
+                        line[static_cast<std::size_t>(gy) * static_cast<std::size_t>(lineWidth) +
+                             static_cast<std::size_t>(lx)] = 1;
+                    }
                 }
             }
         }
-        x += glyph.width + glyph.after;
+    } else {
+        int x = 0;
+        for (const char c : text) {
+            const auto glyph = font.glyph(static_cast<std::uint8_t>(c));
+            x += glyph.before;
+            for (int gy = 0; gy < lineHeight; ++gy) {
+                for (int gx = 0; gx < glyph.width; ++gx) {
+                    const int lx = x + gx;
+                    const auto v =
+                        glyph.pixels[(static_cast<std::size_t>(gy) * static_cast<std::size_t>(glyph.width)) +
+                                     static_cast<std::size_t>(gx)];
+                    if (lx >= 0 && lx < lineWidth && v == data::Font::kInk) {
+                        line[(static_cast<std::size_t>(gy) * static_cast<std::size_t>(lineWidth)) +
+                             static_cast<std::size_t>(lx)] = 1;
+                    }
+                }
+            }
+            x += glyph.width + glyph.after;
+        }
     }
     // Bold: each stroke a pixel wider to the right and lower.
     if (bold) {

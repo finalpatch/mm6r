@@ -32,4 +32,11 @@ std::string_view NumberedText::at(std::size_t number) const {
     return number < m_strings.size() ? std::string_view(m_strings[number]) : std::string_view{};
 }
 
+bool isChineseEdition(const NumberedText& global) {
+    // GBK labels in GLOBAL.TXT: Accuracy, Adventurer, Age. A translated
+    // installation can still have a patched or missing MM6.exe.
+    return global.at(1) == "\xC3\xFC\xD6\xD0\xC2\xCA" || global.at(3) == "\xC3\xB0\xCF\xD5\xD5\xDF" ||
+           global.at(5) == "\xC4\xEA\xC1\xE4";
+}
+
 } // namespace mm6r::data
