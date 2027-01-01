@@ -1,5 +1,6 @@
 #include "mm6r/ui/painter.h"
 
+#include "mm6r/core/text_encoding.h"
 #include "mm6r/rules/inventory.h"
 #include "mm6r/ui/coloured_text.h"
 #include "mm6r/ui/shapes.h"
@@ -103,6 +104,64 @@ const render::Texture* Painter::icon(const std::string& name, bool colorKey, boo
                     .first;
     }
     return found->second.valid() ? &found->second : nullptr;
+}
+
+void Painter::setCaps(const CapsFont* caps) {
+    m_caps = caps;
+    m_gold = {};
+    if (caps == nullptr) {
+        return;
+    }
+    std::vector<const core::Image*> letters;
+    for (char letter = 'A'; letter <= 'Z'; ++letter) {
+        for (const bool big : {false, true}) {
+            if (const auto* image = caps->picture(letter, big)) {
+                letters.push_back(image);
+            }
+        }
+    }
+    m_gold = measureGold(letters);
+}
+
+void Painter::drawGold(render::Canvas& canvas, const Placed& label, std::string_view text, float labelScale,
+                       float scale, std::uint32_t colour) {
+    // The edge and the shadow a pixel of the capitals each, at their scale;
+    // the strokes as thick as theirs (the font's are thin beside them).
+    const int edge = std::max(1, static_cast<int>(std::lround(scale)));
+    const int bold = std::max(1, edge / 2);
+    const auto key = std::format("#gold{}|{}|{}", labelScale, edge, text);
+    auto found = m_icons.find(key);
+    if (found == m_icons.end()) {
+        const auto picture =
+            paintGold(thicken(textCoverage(*m_font, text, labelScale, bold), bold), m_gold, edge);
+        found = m_icons
+                    .emplace(key, picture.empty() ? render::Texture()
+                                                  : render::Texture(picture, render::Texture::Filter::Point))
+                    .first;
+    }
+    if (!found->second.valid()) {
+        return;
+    }
+    // The picture's size, as textCoverage and paintGold make it, and what of
+    // it lies round the letters.
+    const float round = static_cast<float>((3 * edge) + (2 * bold));
+    const Vec2 size{std::ceil(m_font->width(text, labelScale)) + round,
+                    std::ceil(static_cast<float>(m_font->height()) * labelScale) + round};
+    // Aligned by its letters: the edge before them out to the left and up.
+    const float inner = size.x - round;
+    float x = label.position.x;
+    if (label.node->align == Node::Align::Center) {
+        x += (label.size.x - inner) / 2.0f;
+    } else if (label.node->align == Node::Align::Right) {
+        x += label.size.x - inner;
+    }
+    const float y = label.position.y + ((label.size.y - (size.y - round)) / 2.0f);
+    const auto before = static_cast<float>(edge + bold);
+    const std::array quad{render::Canvas::Quad{.position = {std::round(x) - before, std::round(y) - before},
+                                               .size = size,
+                                               .uvMin = {0.0f, 0.0f},
+                                               .uvMax = {1.0f, 1.0f}}};
+    canvas.draw(found->second, quad, colour);
 }
 
 void Painter::drawCaps(render::Canvas& canvas, const Placed& label, std::string_view text, float scale,
@@ -528,6 +587,10 @@ void Painter::draw(render::Canvas& canvas, const std::vector<Placed>& placed, fl
             }
             if (node.caps && m_caps != nullptr && m_caps->covers(text)) {
                 drawCaps(canvas, p, text, scale, colourOf(node, bindings));
+                break;
+            }
+            if (node.caps && !m_gold.empty() && core::textEncoding() == core::TextEncoding::Gbk) {
+                drawGold(canvas, p, text, labelScale, scale, colourOf(node, bindings));
                 break;
             }
             // Its coloured parts (ui/coloured_text.h), the rest in its colour.

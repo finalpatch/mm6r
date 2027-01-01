@@ -18,6 +18,7 @@ add_executable(mm6r_tests
     unit/ui/test_gem_model.cpp
     unit/ui/test_layout.cpp
     unit/ui/test_caps_font.cpp
+    unit/ui/test_gold_text.cpp
     unit/ui/test_character_model.cpp
     unit/ui/test_creation_model.cpp
     unit/ui/test_party_model.cpp

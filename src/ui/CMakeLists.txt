@@ -20,6 +20,7 @@ mm6r_add_module(ui
         label_info.cpp
         paper_doll.cpp
         caps_font.cpp
+        gold_text.cpp
     DEPS
         mm6r::core
         mm6r::assets

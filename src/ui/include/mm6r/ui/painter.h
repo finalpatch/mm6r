@@ -6,6 +6,7 @@
 #include "mm6r/render/texture.h"
 #include "mm6r/ui/caps_font.h"
 #include "mm6r/ui/gem_model.h"
+#include "mm6r/ui/gold_text.h"
 #include "mm6r/ui/layout.h"
 #include "mm6r/ui/shapes.h"
 #include "mm6r/ui/strings.h"
@@ -39,8 +40,9 @@ public:
     // The model of the cut stones whose `model` is `name`.
     void provideModel(const std::string& name, GemModel model);
     // The small capitals of the labels that ask for them (`caps`), kept by
-    // the caller; null: those in the font.
-    void setCaps(const CapsFont* caps) noexcept { m_caps = caps; }
+    // the caller; null: those in the font. Their gold is measured for the
+    // labels they have no letters for (a Chinese edition's, drawGold).
+    void setCaps(const CapsFont* caps);
 
 private:
     // The picture `name`, cut to `crop` (x, y, width, height in its pixels) when
@@ -65,11 +67,17 @@ private:
     // label's, tinted by its colour.
     void drawCaps(render::Canvas& canvas, const Placed& label, std::string_view text, float scale,
                   std::uint32_t colour);
+    // A `caps` label the capitals do not cover, in the font's letters painted
+    // as their gold with their dark edge and shadow (paintGold), made once
+    // for each text and size.
+    void drawGold(render::Canvas& canvas, const Placed& label, std::string_view text, float labelScale,
+                  float scale, std::uint32_t colour);
 
     const assets::AssetCatalog* m_catalog;
     const assets::FontAtlas* m_font;
     const render::Texture* m_fontTexture;
     const CapsFont* m_caps = nullptr;
+    GoldLook m_gold;
     std::map<std::string, render::Texture, std::less<>> m_icons; // an empty texture for an icon not found
     std::map<std::string, GemModel, std::less<>> m_models;
 };
