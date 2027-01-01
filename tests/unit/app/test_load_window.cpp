@@ -209,14 +209,19 @@ TEST_CASE("the saves' windows open with the last save made picked and in the row
     CHECK(list.selected() == 5);
 }
 
-TEST_CASE("withTyped adds the letters of the original's fonts, up to the longest name") {
+TEST_CASE("withTyped adds typed UTF-8 as Windows-1252 writes it, up to the longest name") {
     using mm6r::app::withTyped;
     CHECK(withTyped("ab", "cd", 19) == "abcd");
     CHECK(withTyped("", "abcdef", 3) == "abc");
     const std::string accented{static_cast<char>(0xC3), static_cast<char>(0xA9)}; // UTF-8 of U+00E9
     CHECK(withTyped("", accented, 19) == std::string(1, static_cast<char>(0xE9)));
+    // The euro sign, 0x80 in Windows-1252.
     const std::string euro{static_cast<char>(0xE2), static_cast<char>(0x82), static_cast<char>(0xAC)};
-    CHECK(withTyped("a", euro, 19) == "a");
+    CHECK(withTyped("a", euro, 19) == std::string{'a', static_cast<char>(0x80)});
+    // A character Windows-1252 has not (U+4E2D) is left out, the others kept.
+    const std::string han{static_cast<char>(0xE4), static_cast<char>(0xB8), static_cast<char>(0xAD)};
+    CHECK(withTyped("", "x" + han + "y", 19) == "xy");
+    CHECK(withTyped("", "a\tb", 19) == "ab");
 }
 
 TEST_CASE("saves: the Load window lists the autosave first, then the saves in order" *

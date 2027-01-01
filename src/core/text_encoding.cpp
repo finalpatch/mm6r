@@ -106,8 +106,7 @@ Result<std::string> encodeGameText(std::string_view utf8) {
     }
     return out;
 #else
-    return currentEncoding == TextEncoding::Western ? Result<std::string>(std::string(utf8))
-                                                    : convert(utf8, "UTF-8", "GBK");
+    return convert(utf8, "UTF-8", currentEncoding == TextEncoding::Western ? "WINDOWS-1252" : "GBK");
 #endif
 }
 
@@ -141,8 +140,7 @@ Result<std::string> decodeGameText(std::string_view gameText) {
     }
     return out;
 #else
-    return currentEncoding == TextEncoding::Western ? Result<std::string>(std::string(gameText))
-                                                    : convert(gameText, "GBK", "UTF-8");
+    return convert(gameText, currentEncoding == TextEncoding::Western ? "WINDOWS-1252" : "GBK", "UTF-8");
 #endif
 }
 
