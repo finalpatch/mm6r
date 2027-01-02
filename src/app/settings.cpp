@@ -109,9 +109,9 @@ core::Result<Settings> readSettings(const IniFile& file, const IniFile& defaults
              {std::pair{kFullscreen, &out.display.fullscreen}, std::pair{kMaximized, &out.display.maximized},
               std::pair{kInvertMouse, &out.invertMouse}, std::pair{kAlwaysRun, &out.alwaysRun},
               std::pair{kJumpFlies, &out.jumpFlies}, std::pair{kWalkSound, &out.walkSound},
-              std::pair{kBilinearFiltering, &out.bilinearFiltering},
-              std::pair{kShowDamage, &out.showDamage}, std::pair{kShowOutline, &out.showOutline},
-              std::pair{kSkipIntro, &out.skipIntro}, std::pair{kUseSystemCursor, &out.useSystemCursor}}) {
+              std::pair{kBilinearFiltering, &out.bilinearFiltering}, std::pair{kShowDamage, &out.showDamage},
+              std::pair{kShowOutline, &out.showOutline}, std::pair{kSkipIntro, &out.skipIntro},
+              std::pair{kUseSystemCursor, &out.useSystemCursor}}) {
             if (lower == lowered(name)) {
                 flag = target;
             }
