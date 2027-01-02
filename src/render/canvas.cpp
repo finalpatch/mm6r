@@ -298,13 +298,10 @@ void Canvas::draw(const Texture& texture, std::span<const Quad> quads, u32 rgba,
             bgfx::setIndexBuffer(&ib, static_cast<u32>(first * 6), static_cast<u32>((end - begin) * 6));
             render::submit(kCanvasView, chinese ? m_state->chineseProgram : m_state->program);
         };
-        // Latin glyphs include black shadows. Give both kinds of Chinese
-        // text the same silhouette, retaining the foreground's fade alpha.
-        const float cellHeight = chinese ? quads[begin].size.y : shadowCellHeight;
-        if (cellHeight > 0.0f) {
+        if (shadowCellHeight > 0.0f) {
             bgfx::TransientVertexBuffer shadowVertices;
             bgfx::TransientIndexBuffer shadowIndices;
-            const auto offset = static_cast<float>(textShadowOffset(cellHeight));
+            const auto offset = static_cast<float>(textShadowOffset(shadowCellHeight));
             if (fillQuads(m_state->layout, quads.subspan(begin, end - begin), rgba & 0xFFU, shadowVertices,
                           shadowIndices, offset)) {
                 submitRun(shadowVertices, shadowIndices, 0);
