@@ -1,15 +1,13 @@
 # ADR-0020: Simplified Chinese text
 
-Game strings and save fields retain their original bytes. At startup the
-player's MM6.exe tells the edition by the language Windows' resources are
-marked with (its version information's; `data::exeLanguage`), with no text of
-the game copied into the code: Simplified Chinese (2052, or 4100 of Singapore)
-makes the game use GBK and `lang/zh-CN.json`; any other Windows-1252 and
-English (the English MM6.exe's are 1033). Only with no MM6.exe do the texts of
-GLOBAL.TXT tell it: more than half of their bytes past the spaces above ASCII
-(a double-byte code page) is taken as Chinese. Japanese (1041), Korean (1042)
-or Traditional Chinese (1028) editions, if any, would each need their own code
-page and fonts.
+Game strings and save fields retain their original bytes. A local build's
+`--chinese` takes priority. Otherwise mm6r checks MM6.exe for FNT resources
+121, 120 and 124 with enough bytes for 87 rows of 94 GB2312 glyphs each.
+The Simplified Chinese executable marks its resources as English (1033).
+If the fonts are missing or incomplete, mm6r compares the byte length and
+CRC-32 of GLOBAL.TXT entries 1, 3 and 5 with known GBK signatures. Any one
+match suffices. Chinese uses GBK and `lang/zh-CN.json`. The default is
+English with Windows-1252.
 
 The Chinese edition's class.txt and NPCPROF.TXT keep English names; its names
 are GLOBAL.TXT's, where the exe takes them in either edition: the classes'
@@ -31,9 +29,11 @@ A typed name takes each UTF-8 character as the game's code page writes it
 The settings window's labels that the original's pictures do not hold, drawn
 in English in the original's gold capitals (cut from its pictures), are drawn
 in a Chinese edition in the font's characters painted with the gold of those
-capitals: its colour from top to bottom and its dark edge and shadow, measured
-from their pictures (`ui::measureGold`, `ui::paintGold`), the strokes thickened
-to theirs. A local build's `--chinese` shows them over any data.
+capitals. The gradient comes from the original pictures (`ui::measureGold`,
+`ui::paintGold`). Both the gold labels and ordinary Chinese text cast a
+one-pixel shadow. The labels use extra spacing and keep the font's
+original stroke weight. A local build's
+`--chinese` shows them over any data.
 No system font or original game asset is redistributed.
 Text measurement, wrapping and editing must respect double-byte boundaries.
 English-specific spell text corrections must not alter GBK bytes.

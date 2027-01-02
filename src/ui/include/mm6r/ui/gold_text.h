@@ -32,21 +32,12 @@ inline constexpr std::size_t kGoldRows = 16;
 // third of full. Empty with no gold among them.
 [[nodiscard]] GoldLook measureGold(std::span<const core::Image* const> letters);
 
-// `coverage` (how much of each pixel the text covers, in alpha) painted as
-// the letters: the gold by `look`'s rows from the top of the text's ink to
-// its bottom, round it `edge` pixels of its dark, and its shadow as far
-// again to the sides GoldLook names. The picture is larger than `coverage`
-// by `edge` on the left and top and twice `edge` on the right and bottom.
-[[nodiscard]] core::Image paintGold(const core::Image& coverage, const GoldLook& look, int edge);
+// Original gold gradient with a faint one-pixel drop shadow.
+// Includes one extra pixel on the right and bottom.
+[[nodiscard]] core::Image paintGold(const core::Image& coverage, const GoldLook& look);
 
-// `coverage` with its strokes `radius` pixels thicker on every side: each
-// pixel as covered as the most covered within that round it.
-[[nodiscard]] core::Image thicken(const core::Image& coverage, int radius);
-
-// How much of each pixel `text` (game-encoded) covers in `font` at `scale`,
-// `pad` clear pixels round it: the letters of its own glyphs without their
-// black shadow, a Chinese edition's characters from its page.
+// Glyph coverage without the built-in shadow. Spacing is in screen pixels.
 [[nodiscard]] core::Image textCoverage(const assets::FontAtlas& font, std::string_view text, float scale,
-                                       int pad);
+                                       int spacing);
 
 } // namespace mm6r::ui

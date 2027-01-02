@@ -67,9 +67,16 @@ TEST_CASE("Chinese edition detection uses GLOBAL.TXT independently of the execut
         REQUIRE(table.ok());
         return isChineseEdition(NumberedText::parse(table.value()));
     };
-    // GBK words (of our own, not the edition's texts) are two bytes above ASCII a character.
-    CHECK(detect("1\t\xD6\xD0\xCE\xC4\r\n"));
-    CHECK(detect("1\tOK\n3\t\xD6\xD0\xCE\xC4\xD6\xD0\xCE\xC4\n5\t\xD6\xD0\xCE\xC4\n"));
+    // Our own translation of Age matches the label at index 5 in the original.
+    const ChineseText selected;
+    const auto strings = mm6r::ui::Strings::load(MM6R_LANG_DIR "/zh-CN.json");
+    REQUIRE(strings.ok());
+    const auto age = strings.value().get("modifiers.age");
+    CHECK(detect("1\tModified\n5\t" + age + "\n"));
+    CHECK_FALSE(detect("3\t" + age + "\n"));
+    // Neither unrelated GBK words nor a high proportion of non-ASCII bytes identify the edition.
+    CHECK_FALSE(detect("1\t\xD6\xD0\xCE\xC4\r\n"));
+    CHECK_FALSE(detect("1\t\xD6\xD0\xCE\xC4\xD6\xD0\n3\t\xFF\xFF\xFF\xFF\xFF\xFF\n5\t\xD6\xD0\xCE\xC4\n"));
     CHECK_FALSE(detect("1\tModified\n5\t\xD6\xD0\xCE\xC4\n"));
     CHECK_FALSE(detect("1\tAccuracy\n3\tAdventurer\n5\tAge\n"));
     CHECK_FALSE(detect("1\tPr\xE9"
@@ -172,7 +179,7 @@ TEST_CASE("Chinese bitmap atlas uses the original strikes and falls back for mis
     std::ifstream file(*mm6r::test::dataPath() / "mm6.exe", std::ios::binary);
     const std::vector<char> raw((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     const auto exe = std::as_bytes(std::span(raw));
-    if (mm6r::data::exeFont(exe, 121).empty()) {
+    if (!mm6r::data::chineseFonts(exe)) {
         return; // Other editions do not ship the Chinese resources.
     }
     const ChineseText selected;

@@ -149,11 +149,10 @@ GoldLook measureGold(std::span<const core::Image* const> letters) {
     return look;
 }
 
-core::Image paintGold(const core::Image& coverage, const GoldLook& look, int edge) {
-    const int e = std::max(edge, 0);
+core::Image paintGold(const core::Image& coverage, const GoldLook& look) {
     const int w = static_cast<int>(coverage.width());
     const int h = static_cast<int>(coverage.height());
-    core::Image out(static_cast<u32>(w + (3 * e)), static_cast<u32>(h + (3 * e)));
+    core::Image out(static_cast<u32>(w + 1), static_cast<u32>(h + 1));
     if (look.empty() || w == 0 || h == 0) {
         return out;
     }
@@ -177,77 +176,48 @@ core::Image paintGold(const core::Image& coverage, const GoldLook& look, int edg
         return out;
     }
     const int tall = bottom - top + 1;
-    const int sx = look.shadowRight ? e : 0;
-    const int sy = look.shadowDown ? e : 0;
-    for (int oy = 0; oy < static_cast<int>(out.height()); ++oy) {
-        for (int ox = 0; ox < static_cast<int>(out.width()); ++ox) {
-            // In the coverage's pixels.
-            const int x = ox - e;
-            const int y = oy - e;
-            // The dark: the most ink within `e` of here, or of here less the shadow's way.
-            int shade = 0;
-            for (int dy = -e; dy <= e; ++dy) {
-                for (int dx = -e; dx <= e; ++dx) {
-                    shade = std::max({shade, ink(x + dx, y + dy), ink(x + dx - sx, y + dy - sy)});
-                }
-            }
-            const int c = ink(x, y);
-            if (shade == 0 && c == 0) {
+    // Symmetric edges on the reference capitals give no direction.
+    // In that case use the same down-right shadow as regular Chinese text.
+    const int sx = look.shadowRight || !look.shadowDown ? 1 : 0;
+    const int sy = look.shadowDown || !look.shadowRight ? 1 : 0;
+    for (int y = 0; y <= h; ++y) {
+        const auto band = static_cast<std::size_t>(
+            std::clamp((y - top) * static_cast<int>(kGoldRows) / tall, 0, static_cast<int>(kGoldRows) - 1));
+        const auto& gold = look.rows.at(band);
+        for (int x = 0; x <= w; ++x) {
+            // Straight alpha keeps partially covered strokes gold over empty space.
+            const int face = ink(x, y) * gold.a / 255;
+            // The gold labels sit on textured stone and need a darker shadow than body text.
+            const int shadow = ink(x - sx, y - sy) * look.edge.a * 9 / (10 * 255);
+            const int behind = shadow * (255 - face) / 255;
+            const int alpha = face + behind;
+            if (alpha == 0) {
                 continue;
             }
-            const auto band = static_cast<std::size_t>(std::clamp(
-                (y - top) * static_cast<int>(kGoldRows) / tall, 0, static_cast<int>(kGoldRows) - 1));
-            const auto& gold = look.rows.at(band);
-            const auto blend = [c](std::uint8_t under, std::uint8_t over) {
-                return static_cast<std::uint8_t>(((under * (255 - c)) + (over * c) + 127) / 255);
+            const auto blend = [=](int front, int back) {
+                return static_cast<std::uint8_t>((front * face + back * behind + alpha / 2) / alpha);
             };
-            const int darkAlpha = look.edge.a * shade / 255;
-            out.at(static_cast<u32>(ox), static_cast<u32>(oy)) = {
-                .r = blend(look.edge.r, gold.r),
-                .g = blend(look.edge.g, gold.g),
-                .b = blend(look.edge.b, gold.b),
-                .a = static_cast<std::uint8_t>(std::max(darkAlpha, c * gold.a / 255))};
+            out.at(static_cast<u32>(x), static_cast<u32>(y)) = {.r = blend(gold.r, look.edge.r),
+                                                                .g = blend(gold.g, look.edge.g),
+                                                                .b = blend(gold.b, look.edge.b),
+                                                                .a = static_cast<std::uint8_t>(alpha)};
         }
     }
     return out;
 }
 
-core::Image thicken(const core::Image& coverage, int radius) {
-    if (radius <= 0) {
-        return coverage;
-    }
-    const int w = static_cast<int>(coverage.width());
-    const int h = static_cast<int>(coverage.height());
-    core::Image out(coverage.width(), coverage.height());
-    const int reach = radius * radius;
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            std::uint8_t most = 0;
-            for (int dy = -radius; dy <= radius; ++dy) {
-                for (int dx = -radius; dx <= radius; ++dx) {
-                    const int sx = x + dx;
-                    const int sy = y + dy;
-                    if ((dx * dx) + (dy * dy) <= reach && sx >= 0 && sy >= 0 && sx < w && sy < h) {
-                        most = std::max(most, coverage.at(static_cast<u32>(sx), static_cast<u32>(sy)).a);
-                    }
-                }
-            }
-            if (most != 0) {
-                out.at(static_cast<u32>(x), static_cast<u32>(y)) = {.r = 255, .g = 255, .b = 255, .a = most};
-            }
-        }
-    }
-    return out;
-}
-
-core::Image textCoverage(const assets::FontAtlas& font, std::string_view text, float scale, int pad) {
-    const int p = std::max(pad, 0);
-    const auto w = static_cast<u32>(std::ceil(font.width(text, scale))) + (2 * static_cast<u32>(p));
-    const auto h =
-        static_cast<u32>(std::ceil(static_cast<float>(font.height()) * scale)) + (2 * static_cast<u32>(p));
+core::Image textCoverage(const assets::FontAtlas& font, std::string_view text, float scale, int spacing) {
+    auto glyphs = font.layout(text, {}, scale);
+    const auto gap = static_cast<u32>(std::max(0, spacing));
+    const auto gaps = glyphs.empty() ? 0U : static_cast<u32>(glyphs.size() - 1);
+    const auto w = static_cast<u32>(std::ceil(font.width(text, scale))) + gap * gaps;
+    const auto h = static_cast<u32>(std::ceil(static_cast<float>(font.height()) * scale));
     core::Image out(w, h);
-    const Vec2 origin{static_cast<float>(p), static_cast<float>(p)};
-    for (const auto& quad : font.layout(text, origin, scale)) {
+    float shift = 0;
+    for (auto& quad : glyphs) {
+        quad.position.x = std::round(quad.position.x + shift);
+        quad.position.y = std::round(quad.position.y);
+        shift += static_cast<float>(gap);
         const core::Image& page = quad.chinese ? assets::FontAtlas::chineseImage() : font.image();
         if (page.empty() || quad.size.x <= 0.0f || quad.size.y <= 0.0f) {
             continue;
@@ -272,24 +242,23 @@ core::Image textCoverage(const assets::FontAtlas& font, std::string_view text, f
                 const auto ay = static_cast<int>(std::floor(std::max(sy0, v0)));
                 const auto bx = std::max(ax + 1, static_cast<int>(std::ceil(sx0 + du)));
                 const auto by = std::max(ay + 1, static_cast<int>(std::ceil(sy0 + dv)));
-                unsigned sum = 0;
-                unsigned count = 0;
+                float sum = 0;
+                const auto overlap = [](float start, float length, int pixel) {
+                    const float pos = static_cast<float>(pixel);
+                    return std::max(0.0f, std::min(start + length, pos + 1) - std::max(start, pos));
+                };
                 for (int sy = ay; sy < by && sy < static_cast<int>(page.height()); ++sy) {
                     for (int sx = ax; sx < bx && sx < static_cast<int>(page.width()); ++sx) {
                         const auto& c = page.at(static_cast<u32>(sx), static_cast<u32>(sy));
                         // Its own glyphs: the letter white, the shadow black; a page: the alpha.
-                        sum += quad.chinese ? c.a : (c.a * c.r) / 255U;
-                        ++count;
+                        const auto alpha = quad.chinese ? c.a : (c.a * c.r) / 255U;
+                        sum += static_cast<float>(alpha) * overlap(sx0, du, sx) * overlap(sy0, dv, sy);
                     }
                 }
-                if (count == 0) {
-                    continue;
-                }
+                const auto coverage =
+                    static_cast<std::uint8_t>(std::clamp(std::lround(sum / (du * dv)), 0L, 255L));
                 auto& at = out.at(static_cast<u32>(x), static_cast<u32>(y));
-                at = {.r = 255,
-                      .g = 255,
-                      .b = 255,
-                      .a = static_cast<std::uint8_t>(std::max<unsigned>(at.a, sum / count))};
+                at = {.r = 255, .g = 255, .b = 255, .a = std::max(at.a, coverage)};
             }
         }
     }

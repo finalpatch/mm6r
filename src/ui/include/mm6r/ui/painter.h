@@ -68,10 +68,10 @@ private:
     void drawCaps(render::Canvas& canvas, const Placed& label, std::string_view text, float scale,
                   std::uint32_t colour);
     // A `caps` label the capitals do not cover, in the font's letters painted
-    // as their gold with their dark edge and shadow (paintGold), made once
+    // with their gold gradient and a light shadow (paintGold), made once
     // for each text and size.
-    void drawGold(render::Canvas& canvas, const Placed& label, std::string_view text, float labelScale,
-                  float scale, std::uint32_t colour);
+    void drawGold(render::Canvas& canvas, const Placed& label, std::string_view text, float scale,
+                  std::uint32_t colour);
 
     const assets::AssetCatalog* m_catalog;
     const assets::FontAtlas* m_font;

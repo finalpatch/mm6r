@@ -148,8 +148,10 @@ mode with Grandmaster and per-class mastery caps (M12). Documentation in Russian
 
 ### Simplified Chinese game data
 
-mm6r detects the Simplified Chinese (GBK) edition from `GLOBAL.TXT` in
-`Data/icons.lod`, even if the original executable is missing.
+mm6r detects the Simplified Chinese (GBK) edition from the bitmap fonts in
+`MM6.exe`, then checks `GLOBAL.TXT` in `Data/icons.lod` if the fonts are
+missing or incomplete. Otherwise it defaults to English. In local builds,
+`--chinese` forces Chinese regardless of the installed data.
 
 Choose the Chinese font in the `[mm6r]` section of `mm6.ini` and restart
 after changing it. For a build directory, use `mm6r.ini` beside the executable.

@@ -123,17 +123,17 @@ void Painter::setCaps(const CapsFont* caps) {
     m_gold = measureGold(letters);
 }
 
-void Painter::drawGold(render::Canvas& canvas, const Placed& label, std::string_view text, float labelScale,
-                       float scale, std::uint32_t colour) {
-    // The edge and the shadow a pixel of the capitals each, at their scale;
-    // the strokes as thick as theirs (the font's are thin beside them).
-    const int edge = std::max(1, static_cast<int>(std::lround(scale)));
-    const int bold = std::max(1, edge / 2);
-    const auto key = std::format("#gold{}|{}|{}", labelScale, edge, text);
+void Painter::drawGold(render::Canvas& canvas, const Placed& label, std::string_view text, float scale,
+                       std::uint32_t colour) {
+    // Use fractional UI scales too, keeping each bitmap cell an integral size.
+    const float cell = static_cast<float>(std::max(1, m_font->height() - 3));
+    const float pixels = std::round(std::min(label.size.y, 12.0f * scale * label.node->textSize));
+    const float labelScale = std::max(1.0f, pixels) / cell;
+    const int spacing = std::max(1, static_cast<int>(std::lround(2.0f * scale)));
+    const auto key = std::format("#gold{}|{}|{}", labelScale, spacing, text);
     auto found = m_icons.find(key);
     if (found == m_icons.end()) {
-        const auto picture =
-            paintGold(thicken(textCoverage(*m_font, text, labelScale, bold), bold), m_gold, edge);
+        const auto picture = paintGold(textCoverage(*m_font, text, labelScale, spacing), m_gold);
         found = m_icons
                     .emplace(key, picture.empty() ? render::Texture()
                                                   : render::Texture(picture, render::Texture::Filter::Point))
@@ -142,26 +142,25 @@ void Painter::drawGold(render::Canvas& canvas, const Placed& label, std::string_
     if (!found->second.valid()) {
         return;
     }
-    // The picture's size, as textCoverage and paintGold make it, and what of
-    // it lies round the letters.
-    const float round = static_cast<float>((3 * edge) + (2 * bold));
-    const Vec2 size{std::ceil(m_font->width(text, labelScale)) + round,
-                    std::ceil(static_cast<float>(m_font->height()) * labelScale) + round};
-    // Aligned by its letters: the edge before them out to the left and up.
-    const float inner = size.x - round;
+    const Vec2 size{found->second.size()};
+    const float inner = size.x - 1.0f;
     float x = label.position.x;
     if (label.node->align == Node::Align::Center) {
         x += (label.size.x - inner) / 2.0f;
     } else if (label.node->align == Node::Align::Right) {
         x += label.size.x - inner;
     }
-    const float y = label.position.y + ((label.size.y - (size.y - round)) / 2.0f);
-    const auto before = static_cast<float>(edge + bold);
-    const std::array quad{render::Canvas::Quad{.position = {std::round(x) - before, std::round(y) - before},
+    const float y = label.position.y + (label.size.y - (size.y - 1.0f)) / 2.0f;
+    const std::array quad{render::Canvas::Quad{.position = {std::round(x), std::round(y)},
                                                .size = size,
                                                .uvMin = {0.0f, 0.0f},
                                                .uvMax = {1.0f, 1.0f}}};
-    canvas.draw(found->second, quad, colour);
+    // The inactive tabs' grey tint was chosen for heavy Latin capitals.
+    // Reduce the dimming for the thinner Chinese strokes.
+    const auto tint = [colour](unsigned shift) {
+        return ((((colour >> shift) & 0xFFU) + 255U) / 2U) << shift;
+    };
+    canvas.draw(found->second, quad, tint(24) | tint(16) | tint(8) | (colour & 0xFFU));
 }
 
 void Painter::drawCaps(render::Canvas& canvas, const Placed& label, std::string_view text, float scale,
@@ -590,7 +589,7 @@ void Painter::draw(render::Canvas& canvas, const std::vector<Placed>& placed, fl
                 break;
             }
             if (node.caps && !m_gold.empty() && core::textEncoding() == core::TextEncoding::Gbk) {
-                drawGold(canvas, p, text, labelScale, scale, colourOf(node, bindings));
+                drawGold(canvas, p, text, scale, colourOf(node, bindings));
                 break;
             }
             // Its coloured parts (ui/coloured_text.h), the rest in its colour.

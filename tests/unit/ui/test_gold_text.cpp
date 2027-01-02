@@ -73,53 +73,38 @@ TEST_CASE(
     CHECK(mm6r::ui::measureGold({}).empty());
 }
 
-TEST_CASE("Text is painted as the gold capitals: the gold by rows, its dark edge, its shadow beyond") {
+TEST_CASE("Gold strokes keep their coverage with a one-pixel shadow and no outline") {
     const Image one = letter();
     const std::array<const Image*, 1> letters{&one};
     const auto look = mm6r::ui::measureGold(letters);
-    // Ink 2 wide and 4 high at (1, 1) of a 4 by 6 coverage.
-    Image coverage(4, 6);
-    for (unsigned y = 1; y < 5; ++y) {
-        for (unsigned x = 1; x < 3; ++x) {
-            coverage.at(x, y) = Rgba8{.r = 255, .g = 255, .b = 255, .a = 255};
-        }
-    }
-    const auto gold = mm6r::ui::paintGold(coverage, look, 1);
-    REQUIRE(gold.width() == 4 + 3);
-    REQUIRE(gold.height() == 6 + 3);
-    // The ink, one pixel on: its top row the top gold, its bottom the bottom.
-    CHECK(gold.at(2, 2).g == look.rows.front().g);
-    CHECK(gold.at(2, 5).g == look.rows[12].g);
-    CHECK(gold.at(2, 2).a == 255);
-    // Its edge above and left, the dark; the shadow two pixels right and down.
-    CHECK(gold.at(1, 2) == look.edge);
-    CHECK(gold.at(2, 1) == look.edge);
-    CHECK(gold.at(5, 3) == look.edge);
-    CHECK(gold.at(3, 7) == look.edge);
-    // Past the shadow, clear; and no shadow to the left or up beyond the edge.
-    CHECK(gold.at(6, 3).a == 0);
-    CHECK(gold.at(0, 2).a == 0);
-    CHECK(gold.at(2, 0).a == 0);
+    Image coverage(3, 4);
+    coverage.at(1, 0).a = 128;
+    coverage.at(1, 3).a = 255;
+    const auto gold = mm6r::ui::paintGold(coverage, look);
+    REQUIRE(gold.width() == 4);
+    REQUIRE(gold.height() == 5);
+    CHECK(gold.at(1, 0).g == look.rows.front().g);
+    CHECK(gold.at(1, 0).a == 128);
+    CHECK(gold.at(1, 3).g == look.rows[12].g);
+    CHECK(gold.at(1, 3).a == 255);
+    CHECK(gold.at(0, 3).a == 0);
+    CHECK(gold.at(1, 2).a == 0);
+    CHECK(gold.at(2, 3).a == 0);
+    CHECK(gold.at(2, 4).a == 229);
+    CHECK(gold.at(2, 4).r == look.edge.r);
+    auto symmetric = look;
+    symmetric.shadowRight = false;
+    symmetric.shadowDown = false;
+    CHECK(mm6r::ui::paintGold(coverage, symmetric).at(2, 4).a == 229);
 }
 
-TEST_CASE("Strokes are thickened round every side, as covered as the most covered near") {
-    Image coverage(5, 5);
-    coverage.at(2, 2) = Rgba8{.r = 255, .g = 255, .b = 255, .a = 200};
-    const auto thick = mm6r::ui::thicken(coverage, 1);
-    CHECK(thick.at(1, 2).a == 200);
-    CHECK(thick.at(2, 3).a == 200);
-    CHECK(thick.at(1, 1).a == 0); // a corner is farther than the radius
-    CHECK(thick.at(0, 2).a == 0);
-    CHECK(mm6r::ui::thicken(coverage, 0).at(1, 2).a == 0);
-}
-
-TEST_CASE("Text's coverage takes the letters' ink, not their shadow") {
+TEST_CASE("Gold labels space glyphs without padding the ends or copying the font shadow") {
     const auto font = mm6r::assets::FontAtlas::build(tinyFont());
-    const auto coverage = mm6r::ui::textCoverage(font, "A", 1.0f, 1);
-    REQUIRE(coverage.width() == 2 + 2);
-    REQUIRE(coverage.height() == 2 + 2);
-    // 'A' after a pixel of space: its ink at column 1 + 1, row 1; its shadow under it left out.
-    CHECK(coverage.at(2, 1).a == 255);
-    CHECK(coverage.at(2, 2).a == 0);
+    const auto coverage = mm6r::ui::textCoverage(font, "AA", 1.0f, 2);
+    REQUIRE(coverage.width() == 6);
+    REQUIRE(coverage.height() == 2);
+    CHECK(coverage.at(1, 0).a == 255);
     CHECK(coverage.at(1, 1).a == 0);
+    CHECK(coverage.at(3, 0).a == 0);
+    CHECK(coverage.at(5, 0).a == 255);
 }

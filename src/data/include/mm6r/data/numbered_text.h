@@ -28,9 +28,7 @@ private:
     std::vector<std::string> m_strings; // by number, gaps empty
 };
 
-// Whether `global` (GLOBAL.TXT) is written in a double-byte code page:
-// more than half of its texts' bytes past the spaces above ASCII. Only for
-// a copy with no MM6.exe, whose language (exeLanguage) tells the edition.
+// Whether GLOBAL.TXT matches a known Simplified Chinese label signature.
 [[nodiscard]] bool isChineseEdition(const NumberedText& global);
 
 } // namespace mm6r::data

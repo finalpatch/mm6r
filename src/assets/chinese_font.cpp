@@ -47,29 +47,22 @@ core::Result<void> FontAtlas::selectChineseFont(std::string_view choice, std::sp
 }
 
 core::Result<void> FontAtlas::useOriginalChinese(std::span<const std::byte> exe) {
-    // MM6.exe pairs arrus/create with 121, cchar/book with 120, and book2 with 124.
-    // Unlike the Latin .fnt files these are headerless, MSB-first GB2312 bitmaps.
-    struct Strike {
-        std::span<const std::byte> bytes;
-        int size;
-        int top = 0;
-    };
-    std::array strikes{Strike{data::exeFont(exe, 121), 16}, Strike{data::exeFont(exe, 120), 24},
-                       Strike{data::exeFont(exe, 124), 30}};
+    const auto fonts = data::chineseFonts(exe);
+    if (!fonts) {
+        return core::makeError("ChineseFont=original requires the Simplified Chinese MM6.exe");
+    }
+    const auto& strikes = *fonts;
+    std::array<int, 3> tops{};
     constexpr int columns = 94;
     constexpr int cells = columns * columns;
     constexpr int padding = 2;
     constexpr int width = 5120;
     int height = 0;
-    for (auto& strike : strikes) {
-        // Rows 1-87 contain GB2312. The 16px resource ends just after row 87.
-        const int bytes = strike.size * ((strike.size + 7) / 8);
-        if (strike.bytes.size() < static_cast<std::size_t>(87 * columns * bytes)) {
-            return core::makeError("ChineseFont=original requires the Simplified Chinese MM6.exe");
-        }
+    for (std::size_t face = 0; face < strikes.size(); ++face) {
+        const auto& strike = strikes[face];
         const int stride = strike.size + 2 * padding;
         const int perRow = width / stride;
-        strike.top = height;
+        tops[face] = height;
         height += ((cells + perRow - 1) / perRow) * stride;
     }
     ChinesePage page;
@@ -89,7 +82,7 @@ core::Result<void> FontAtlas::useOriginalChinese(std::span<const std::byte> exe)
         for (int i = 0; i < cells && static_cast<std::size_t>(i + 1) * bytes <= strike.bytes.size(); ++i) {
             const auto bits = strike.bytes.subspan(static_cast<std::size_t>(i) * bytes, bytes);
             const int x = (i % perRow) * stride + padding;
-            const int y = strike.top + (i / perRow) * stride + padding;
+            const int y = tops[face] + (i / perRow) * stride + padding;
             bool ink = false;
             for (int row = 0; row < strike.size; ++row) {
                 for (int col = 0; col < strike.size; ++col) {

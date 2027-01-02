@@ -476,23 +476,19 @@ int play(const Arguments& args) {
     if (!maps) {
         return fail(maps.error());
     }
-    // The edition by the language MM6.exe marks its resources with; with no
-    // MM6.exe, by its texts. --chinese (local builds): our own strings in
-    // Chinese over any data, a Chinese font of the system's where the exe
-    // has none, to see the labels.
+    // Even the Chinese MM6.exe marks its Windows resources as English (1033).
     const auto raw = readGameExe(*gameDir);
     const auto exe = std::as_bytes(std::span(raw));
-    const auto language = data::exeLanguage(exe);
-    bool chinese = false;
+    const bool bitmap = !args.chinese && data::chineseFonts(exe).has_value();
+    const bool chinese = args.chinese || bitmap || data::isChineseEdition(maps.value().text());
     if (args.chinese) {
-        chinese = true;
         log->info("edition: Chinese, as --chinese asks");
-    } else if (language) {
-        chinese = data::simplifiedChinese(*language);
-        log->info("edition: MM6.exe's language {}{}", *language, chinese ? ", Simplified Chinese" : "");
+    } else if (bitmap) {
+        log->info("edition: Chinese bitmap fonts in MM6.exe");
+    } else if (chinese) {
+        log->info("edition: Chinese GLOBAL.TXT signature");
     } else {
-        chinese = data::isChineseEdition(maps.value().text());
-        log->info("edition: no MM6.exe with resources; by its texts {}", chinese ? "Chinese" : "Western");
+        log->info("edition: English");
     }
     core::setTextEncoding(chinese ? core::TextEncoding::Gbk : core::TextEncoding::Western);
     // Its class.txt keeps English names: GLOBAL.TXT's instead.

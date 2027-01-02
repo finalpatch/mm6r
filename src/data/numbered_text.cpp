@@ -1,5 +1,7 @@
 #include "mm6r/data/numbered_text.h"
 
+#include <zlib.h>
+
 #include <charconv>
 #include <optional>
 
@@ -33,22 +35,14 @@ std::string_view NumberedText::at(std::size_t number) const {
 }
 
 bool isChineseEdition(const NumberedText& global) {
-    // Written in a double-byte code page, its texts are mostly bytes above
-    // ASCII, each character two of them; a Western edition's are ASCII but
-    // an accent here and there. Read from the texts alone: a translated
-    // copy can have a patched or missing MM6.exe.
-    std::size_t high = 0;
-    std::size_t all = 0;
-    for (const auto& text : global.strings()) {
-        for (const char c : text) {
-            const auto byte = static_cast<unsigned char>(c);
-            if (byte > 0x20) {
-                ++all;
-                high += byte >= 0x80 ? 1 : 0;
-            }
-        }
-    }
-    return all != 0 && high * 2 > all;
+    // CRC-32 of individual raw GBK labels in the Simplified Chinese release.
+    // A replacement executable or an edited label need not change the edition.
+    const auto matches = [&global](std::size_t id, std::size_t length, uLong expected) {
+        const auto text = global.at(id);
+        return text.size() == length &&
+               crc32(0, reinterpret_cast<const Bytef*>(text.data()), static_cast<uInt>(length)) == expected;
+    };
+    return matches(1, 6, 0xA7B13DF2UL) || matches(3, 6, 0x79363239UL) || matches(5, 4, 0x09983355UL);
 }
 
 } // namespace mm6r::data

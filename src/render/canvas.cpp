@@ -188,7 +188,8 @@ namespace {
 // Transient buffers of `quads` tinted by `rgba`; false when this frame's
 // transient memory is out.
 bool fillQuads(const bgfx::VertexLayout& layout, std::span<const Canvas::Quad> quads, u32 rgba,
-               bgfx::TransientVertexBuffer& vertices, bgfx::TransientIndexBuffer& indices) {
+               bgfx::TransientVertexBuffer& vertices, bgfx::TransientIndexBuffer& indices,
+               float offset = 0.0f) {
     const auto vertexCount = static_cast<u32>(quads.size() * 4);
     const auto indexCount = static_cast<u32>(quads.size() * 6);
     if (bgfx::getAvailTransientVertexBuffer(vertexCount, layout) < vertexCount ||
@@ -202,8 +203,8 @@ bool fillQuads(const bgfx::VertexLayout& layout, std::span<const Canvas::Quad> q
     const u32 abgr = abgrOf(rgba);
     for (std::size_t i = 0; i < quads.size(); ++i) {
         const auto& q = quads[i];
-        const float left = q.position.x;
-        const float top = q.position.y;
+        const float left = q.position.x + offset;
+        const float top = q.position.y + offset;
         const float right = left + q.size.x;
         const float bottom = top + q.size.y;
         vertex[(i * 4) + 0] = {.x = left, .y = top, .u = q.uvMin.x, .v = q.uvMin.y, .abgr = abgr};
@@ -288,12 +289,27 @@ void Canvas::draw(const Texture& texture, std::span<const Quad> quads, u32 rgba)
             m_state->chineseProgram = program.value();
             m_state->chineseTexture = uploadChinese();
         }
-        bgfx::setState(kState);
-        bgfx::setTexture(0, m_state->sampler,
-                         chinese ? m_state->chineseTexture : bgfx::TextureHandle{texture.handle()});
-        bgfx::setVertexBuffer(0, &vertices);
-        bgfx::setIndexBuffer(&indices, static_cast<u32>(begin * 6), static_cast<u32>((end - begin) * 6));
-        render::submit(kCanvasView, chinese ? m_state->chineseProgram : m_state->program);
+        const auto submitRun = [&](bgfx::TransientVertexBuffer& vb, bgfx::TransientIndexBuffer& ib,
+                                   std::size_t first) {
+            bgfx::setState(kState);
+            bgfx::setTexture(0, m_state->sampler,
+                             chinese ? m_state->chineseTexture : bgfx::TextureHandle{texture.handle()});
+            bgfx::setVertexBuffer(0, &vb);
+            bgfx::setIndexBuffer(&ib, static_cast<u32>(first * 6), static_cast<u32>((end - begin) * 6));
+            render::submit(kCanvasView, chinese ? m_state->chineseProgram : m_state->program);
+        };
+        // Latin glyphs already include their shadows. Chinese atlases store
+        // only coverage, so draw the run one screen pixel down and right first.
+        if (chinese) {
+            bgfx::TransientVertexBuffer shadowVertices;
+            bgfx::TransientIndexBuffer shadowIndices;
+            const u32 shadow = (rgba & 0xFFU) * 3 / 4;
+            if (fillQuads(m_state->layout, quads.subspan(begin, end - begin), shadow, shadowVertices,
+                          shadowIndices, 1.0f)) {
+                submitRun(shadowVertices, shadowIndices, 0);
+            }
+        }
+        submitRun(vertices, indices, begin);
         begin = end;
     }
 }

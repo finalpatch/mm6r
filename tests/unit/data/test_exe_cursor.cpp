@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -126,24 +127,45 @@ TEST_CASE("readExeCursor: another name, or not a program, is an error") {
     CHECK_FALSE(readExeCursor(cut, "TARGET", "test.exe").ok());
 }
 
-TEST_CASE("exeLanguage reads the language a program's resources are marked with") {
-    using mm6r::data::exeLanguage;
-    CHECK(exeLanguage(program("TARGET")) == 1033);
-    auto chinese = program("TARGET");
-    // Its first resource (cursor 1) marked Chinese of the People's Republic.
-    put(chinese, 0x200 + 0x50 + 0x10, 2052, 4);
-    CHECK(exeLanguage(chinese) == 2052);
-    CHECK_FALSE(exeLanguage(std::vector<std::byte>(16)).has_value());
-}
+TEST_CASE("Chinese bitmap fonts require all three complete strikes even with English resource tags") {
+    using mm6r::data::chineseFonts;
+    CHECK_FALSE(chineseFonts({}).has_value());
+    auto exe = program("FNT");
+    CHECK_FALSE(chineseFonts(exe).has_value());
 
-TEST_CASE("simplifiedChinese: Chinese of the People's Republic and Singapore, not Taiwan's or English") {
-    using mm6r::data::simplifiedChinese;
-    CHECK(simplifiedChinese(2052));
-    CHECK(simplifiedChinese(4100));
-    CHECK_FALSE(simplifiedChinese(1028)); // Taiwan: Traditional, Big5
-    CHECK_FALSE(simplifiedChinese(1033));
-    CHECK_FALSE(simplifiedChinese(1041)); // Japanese
-    CHECK_FALSE(simplifiedChinese(1042)); // Korean
+    // Reuse the PE header and UTF-16 name, replacing the cursor directory with FNT.
+    constexpr unsigned root = 0x200;
+    constexpr unsigned sub = 0x80000000U;
+    constexpr unsigned section = 0x40 + 24 + 0xE0;
+    constexpr unsigned cells = 87 * 94;
+    constexpr std::array<unsigned, 3> ids{120, 121, 124};
+    constexpr std::array<unsigned, 3> sizes{cells * 72, cells * 32, cells * 120};
+    put(exe, root + 12, 1, 4);
+    put(exe, root + 16, sub | 0xA0, 4);
+    put(exe, root + 20, sub | 0x20, 4);
+    put(exe, root + 0x2C, 3U << 16, 4);
+    unsigned offset = 0x200;
+    for (unsigned i = 0; i < ids.size(); ++i) {
+        const unsigned lang = 0xB0 + 24 * i;
+        const unsigned data = 0x100 + 16 * i;
+        put(exe, root + 0x30 + 8 * i, ids[i], 4);
+        put(exe, root + 0x34 + 8 * i, sub | lang, 4);
+        put(exe, root + lang + 12, 1U << 16, 4);
+        put(exe, root + lang + 16, 1033, 4);
+        put(exe, root + lang + 20, data, 4);
+        put(exe, root + data, 0x1000 + offset, 4);
+        put(exe, root + data + 4, sizes[i], 4);
+        offset += sizes[i];
+    }
+    exe.resize(root + offset);
+    put(exe, section + 8, offset, 4);
+    put(exe, section + 16, offset, 4);
+    REQUIRE(chineseFonts(exe).has_value());
+    for (unsigned i = 0; i < sizes.size(); ++i) {
+        put(exe, root + 0x104 + 16 * i, sizes[i] - 1, 4);
+        CHECK_FALSE(chineseFonts(exe).has_value());
+        put(exe, root + 0x104 + 16 * i, sizes[i], 4);
+    }
 }
 
 TEST_CASE("readExeCursor reads the arrow and target of the player's MM6.exe") {
@@ -168,8 +190,6 @@ TEST_CASE("readExeCursor reads the arrow and target of the player's MM6.exe") {
     for (std::size_t i = 0; i < raw.size(); ++i) {
         bytes[i] = static_cast<std::byte>(raw[i]);
     }
-    // Its resources are marked with a language.
-    CHECK(mm6r::data::exeLanguage(bytes).has_value());
     for (const auto* name : {"ARROW", "TARGET"}) {
         CAPTURE(name);
         const auto cursor = readExeCursor(bytes, name, exe.filename().string());
