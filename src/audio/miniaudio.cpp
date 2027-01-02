@@ -7,4 +7,12 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio_api.h"
 #undef STB_VORBIS_HEADER_ONLY
+#ifdef _MSC_VER
+// MSVC cannot see that the first seek probe sets mid before the second reads it.
+#pragma warning(push)
+#pragma warning(disable : 4701)
+#endif
 #include <stb_vorbis.c>
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
