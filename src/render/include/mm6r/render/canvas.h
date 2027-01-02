@@ -36,8 +36,17 @@ public:
     void begin(IVec2 size, IVec2 origin = IVec2(0));
 
     // Draws `quads` of `texture` tinted by `rgba` (0xRRGGBBAA: white keeps
-    // its colours).
-    void draw(const Texture& texture, std::span<const Quad> quads, u32 rgba = 0xFFFFFFFF);
+    // its colours). For a pre-rendered Chinese label, pass the glyph cell
+    // height so its shadow matches that of individually drawn characters.
+    void draw(const Texture& texture, std::span<const Quad> quads, u32 rgba = 0xFFFFFFFF,
+              float shadowCellHeight = 0.0f);
+
+    // Whole screen pixels down and right. A typical 16-18 px cell needs
+    // two pixels for the shadow to clear the antialiased stroke.
+    [[nodiscard]] static constexpr int textShadowOffset(float cellHeight) {
+        const int pixels = static_cast<int>(cellHeight / 10.0f + 0.5f);
+        return pixels > 0 ? pixels : 1;
+    }
     // Fills a rectangle with `rgba`.
     void fill(Vec2 position, Vec2 size, u32 rgba);
     void fill(std::span<const Quad> quads, u32 rgba);

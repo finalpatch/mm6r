@@ -30,8 +30,9 @@ The settings window's labels that the original's pictures do not hold, drawn
 in English in the original's gold capitals (cut from its pictures), are drawn
 in a Chinese edition in the font's characters painted with the gold of those
 capitals. The gradient comes from the original pictures (`ui::measureGold`,
-`ui::paintGold`). Both the gold labels and ordinary Chinese text cast a
-one-pixel shadow. The labels use extra spacing and keep the font's
+`ui::paintGold`). Gold labels and ordinary Chinese text share a black shadow
+offset down and right by a tenth of the character height, rounded to whole
+pixels with a minimum of one. The labels use extra spacing and keep the font's
 original stroke weight. A local build's
 `--chinese` shows them over any data.
 No system font or original game asset is redistributed.

@@ -1,4 +1,5 @@
 #include "mm6r/assets/font_atlas.h"
+#include "mm6r/render/canvas.h"
 #include "mm6r/ui/gold_text.h"
 
 #include <doctest/doctest.h>
@@ -54,8 +55,7 @@ Image letter() {
 
 } // namespace
 
-TEST_CASE(
-    "Gold is measured from the capitals' pictures: its colour top to bottom, its dark, its shadow's side") {
+TEST_CASE("The gold gradient excludes the dark pixels of the original capitals") {
     const Image one = letter();
     const std::array<const Image*, 1> letters{&one};
     const auto look = mm6r::ui::measureGold(letters);
@@ -67,13 +67,18 @@ TEST_CASE(
         CHECK(look.rows[i].g <= look.rows[i - 1].g);
     }
     CHECK(look.rows.front().r == 240);
-    CHECK(look.edge == Rgba8{.r = 30, .g = 20, .b = 10, .a = 255});
-    CHECK(look.shadowRight);
-    CHECK(look.shadowDown);
     CHECK(mm6r::ui::measureGold({}).empty());
 }
 
-TEST_CASE("Gold strokes keep their coverage with a one-pixel shadow and no outline") {
+TEST_CASE("Chinese text shadows scale in whole screen pixels for body text and gold labels") {
+    using mm6r::render::Canvas;
+    CHECK(Canvas::textShadowOffset(12) == 1);
+    CHECK(Canvas::textShadowOffset(16) == 2);
+    CHECK(Canvas::textShadowOffset(18) == 2);
+    CHECK(Canvas::textShadowOffset(32) == 3);
+}
+
+TEST_CASE("Gold strokes retain coverage without baking an outline or shadow into the texture") {
     const Image one = letter();
     const std::array<const Image*, 1> letters{&one};
     const auto look = mm6r::ui::measureGold(letters);
@@ -81,8 +86,8 @@ TEST_CASE("Gold strokes keep their coverage with a one-pixel shadow and no outli
     coverage.at(1, 0).a = 128;
     coverage.at(1, 3).a = 255;
     const auto gold = mm6r::ui::paintGold(coverage, look);
-    REQUIRE(gold.width() == 4);
-    REQUIRE(gold.height() == 5);
+    REQUIRE(gold.width() == 3);
+    REQUIRE(gold.height() == 4);
     CHECK(gold.at(1, 0).g == look.rows.front().g);
     CHECK(gold.at(1, 0).a == 128);
     CHECK(gold.at(1, 3).g == look.rows[12].g);
@@ -90,12 +95,7 @@ TEST_CASE("Gold strokes keep their coverage with a one-pixel shadow and no outli
     CHECK(gold.at(0, 3).a == 0);
     CHECK(gold.at(1, 2).a == 0);
     CHECK(gold.at(2, 3).a == 0);
-    CHECK(gold.at(2, 4).a == 229);
-    CHECK(gold.at(2, 4).r == look.edge.r);
-    auto symmetric = look;
-    symmetric.shadowRight = false;
-    symmetric.shadowDown = false;
-    CHECK(mm6r::ui::paintGold(coverage, symmetric).at(2, 4).a == 229);
+    CHECK(gold.at(2, 1).a == 0);
 }
 
 TEST_CASE("Gold labels space glyphs without padding the ends or copying the font shadow") {

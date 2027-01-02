@@ -14,13 +14,9 @@ namespace mm6r::ui {
 
 // The look of the original's gold capitals (CapsFont), measured from their
 // pictures, for text they have no letters for (the Chinese edition's words,
-// 06-ui-overlay.md): the gold from the top of a letter down to its baseline,
-// and the dark of its edge and shadow.
+// 06-ui-overlay.md): the gold from the top of a letter down to its baseline.
 struct GoldLook {
     std::vector<core::Rgba8> rows; // the gold's mean colour, top to bottom
-    core::Rgba8 edge;              // the mean of the dark round the gold
-    bool shadowRight = false;      // the dark reaches farther right than left
-    bool shadowDown = false;       // farther down than up
     [[nodiscard]] bool empty() const noexcept { return rows.empty(); }
 };
 
@@ -32,8 +28,7 @@ inline constexpr std::size_t kGoldRows = 16;
 // third of full. Empty with no gold among them.
 [[nodiscard]] GoldLook measureGold(std::span<const core::Image* const> letters);
 
-// Original gold gradient with a faint one-pixel drop shadow.
-// Includes one extra pixel on the right and bottom.
+// Only the gradient and glyph coverage. Canvas draws the shadow.
 [[nodiscard]] core::Image paintGold(const core::Image& coverage, const GoldLook& look);
 
 // Glyph coverage without the built-in shadow. Spacing is in screen pixels.

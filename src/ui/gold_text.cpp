@@ -6,7 +6,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <optional>
 
 namespace mm6r::ui {
 
@@ -17,13 +16,6 @@ constexpr int kDarkBelow = 85;
 
 bool dark(const core::Rgba8& c) {
     return std::max({c.r, c.g, c.b}) < kDarkBelow;
-}
-
-core::Rgba8 mean(const std::array<std::uint64_t, 4>& sum, std::uint64_t count) {
-    const auto part = [&](std::size_t i) {
-        return static_cast<std::uint8_t>((sum.at(i) + (count / 2)) / count);
-    };
-    return {.r = part(0), .g = part(1), .b = part(2), .a = part(3)};
 }
 
 void add(std::array<std::uint64_t, 4>& sum, const core::Rgba8& c) {
@@ -38,10 +30,6 @@ void add(std::array<std::uint64_t, 4>& sum, const core::Rgba8& c) {
 GoldLook measureGold(std::span<const core::Image* const> letters) {
     std::array<std::array<std::uint64_t, 4>, kGoldRows> bands{};
     std::array<std::uint64_t, kGoldRows> counts{};
-    std::array<std::uint64_t, 4> edgeSum{};
-    std::uint64_t edgeCount = 0;
-    long right = 0;
-    long down = 0;
     for (const core::Image* image : letters) {
         if (image == nullptr || image->empty()) {
             continue;
@@ -71,40 +59,6 @@ GoldLook measureGold(std::span<const core::Image* const> letters) {
                     const auto band = std::size_t{y - top} * kGoldRows / tall;
                     add(bands.at(band), c);
                     ++counts.at(band);
-                } else if (c.a != 0) {
-                    add(edgeSum, c);
-                    ++edgeCount;
-                }
-            }
-        }
-        // The dark past the gold on each side of a row, of a column.
-        for (u32 y = 0; y < image->height(); ++y) {
-            std::optional<u32> first;
-            u32 last = 0;
-            for (u32 x = 0; x < image->width(); ++x) {
-                if (gold(x, y)) {
-                    first = first.value_or(x);
-                    last = x;
-                }
-            }
-            for (u32 x = 0; first && x < image->width(); ++x) {
-                if (image->at(x, y).a != 0 && !gold(x, y)) {
-                    right += x > last ? 1 : (x < *first ? -1 : 0);
-                }
-            }
-        }
-        for (u32 x = 0; x < image->width(); ++x) {
-            std::optional<u32> first;
-            u32 last = 0;
-            for (u32 y = 0; y < image->height(); ++y) {
-                if (gold(x, y)) {
-                    first = first.value_or(y);
-                    last = y;
-                }
-            }
-            for (u32 y = 0; first && y < image->height(); ++y) {
-                if (image->at(x, y).a != 0 && !gold(x, y)) {
-                    down += y > last ? 1 : (y < *first ? -1 : 0);
                 }
             }
         }
@@ -143,64 +97,34 @@ GoldLook measureGold(std::span<const core::Image* const> letters) {
         };
         look.rows[i] = {.r = at(0), .g = at(1), .b = at(2), .a = at(3)};
     }
-    look.edge = edgeCount == 0 ? core::Rgba8{.a = 255} : mean(edgeSum, edgeCount);
-    look.shadowRight = right > 0;
-    look.shadowDown = down > 0;
     return look;
 }
 
 core::Image paintGold(const core::Image& coverage, const GoldLook& look) {
-    const int w = static_cast<int>(coverage.width());
-    const int h = static_cast<int>(coverage.height());
-    core::Image out(static_cast<u32>(w + 1), static_cast<u32>(h + 1));
-    if (look.empty() || w == 0 || h == 0) {
+    core::Image out(coverage.width(), coverage.height());
+    if (look.empty() || coverage.empty()) {
         return out;
     }
-    const auto ink = [&](int x, int y) -> int {
-        if (x < 0 || y < 0 || x >= w || y >= h) {
-            return 0;
-        }
-        return coverage.at(static_cast<u32>(x), static_cast<u32>(y)).a;
-    };
-    int top = h;
-    int bottom = -1;
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            if (ink(x, y) != 0) {
+    u32 top = coverage.height();
+    u32 bottom = 0;
+    for (u32 y = 0; y < coverage.height(); ++y) {
+        for (u32 x = 0; x < coverage.width(); ++x) {
+            if (coverage.at(x, y).a != 0) {
                 top = std::min(top, y);
-                bottom = std::max(bottom, y);
+                bottom = y;
             }
         }
     }
-    if (bottom < top) {
+    if (top > bottom) {
         return out;
     }
-    const int tall = bottom - top + 1;
-    // Symmetric edges on the reference capitals give no direction.
-    // In that case use the same down-right shadow as regular Chinese text.
-    const int sx = look.shadowRight || !look.shadowDown ? 1 : 0;
-    const int sy = look.shadowDown || !look.shadowRight ? 1 : 0;
-    for (int y = 0; y <= h; ++y) {
-        const auto band = static_cast<std::size_t>(
-            std::clamp((y - top) * static_cast<int>(kGoldRows) / tall, 0, static_cast<int>(kGoldRows) - 1));
+    for (u32 y = top; y <= bottom; ++y) {
+        const auto band = std::size_t{y - top} * kGoldRows / (bottom - top + 1);
         const auto& gold = look.rows.at(band);
-        for (int x = 0; x <= w; ++x) {
-            // Straight alpha keeps partially covered strokes gold over empty space.
-            const int face = ink(x, y) * gold.a / 255;
-            // The gold labels sit on textured stone and need a darker shadow than body text.
-            const int shadow = ink(x - sx, y - sy) * look.edge.a * 9 / (10 * 255);
-            const int behind = shadow * (255 - face) / 255;
-            const int alpha = face + behind;
-            if (alpha == 0) {
-                continue;
-            }
-            const auto blend = [=](int front, int back) {
-                return static_cast<std::uint8_t>((front * face + back * behind + alpha / 2) / alpha);
-            };
-            out.at(static_cast<u32>(x), static_cast<u32>(y)) = {.r = blend(gold.r, look.edge.r),
-                                                                .g = blend(gold.g, look.edge.g),
-                                                                .b = blend(gold.b, look.edge.b),
-                                                                .a = static_cast<std::uint8_t>(alpha)};
+        for (u32 x = 0; x < coverage.width(); ++x) {
+            auto& pixel = out.at(x, y);
+            pixel = gold;
+            pixel.a = static_cast<std::uint8_t>(coverage.at(x, y).a * gold.a / 255);
         }
     }
     return out;

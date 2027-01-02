@@ -143,14 +143,13 @@ void Painter::drawGold(render::Canvas& canvas, const Placed& label, std::string_
         return;
     }
     const Vec2 size{found->second.size()};
-    const float inner = size.x - 1.0f;
     float x = label.position.x;
     if (label.node->align == Node::Align::Center) {
-        x += (label.size.x - inner) / 2.0f;
+        x += (label.size.x - size.x) / 2.0f;
     } else if (label.node->align == Node::Align::Right) {
-        x += label.size.x - inner;
+        x += label.size.x - size.x;
     }
-    const float y = label.position.y + (label.size.y - (size.y - 1.0f)) / 2.0f;
+    const float y = label.position.y + (label.size.y - size.y) / 2.0f;
     const std::array quad{render::Canvas::Quad{.position = {std::round(x), std::round(y)},
                                                .size = size,
                                                .uvMin = {0.0f, 0.0f},
@@ -160,7 +159,7 @@ void Painter::drawGold(render::Canvas& canvas, const Placed& label, std::string_
     const auto tint = [colour](unsigned shift) {
         return ((((colour >> shift) & 0xFFU) + 255U) / 2U) << shift;
     };
-    canvas.draw(found->second, quad, tint(24) | tint(16) | tint(8) | (colour & 0xFFU));
+    canvas.draw(found->second, quad, tint(24) | tint(16) | tint(8) | (colour & 0xFFU), pixels);
 }
 
 void Painter::drawCaps(render::Canvas& canvas, const Placed& label, std::string_view text, float scale,
